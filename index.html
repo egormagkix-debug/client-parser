@@ -497,7 +497,7 @@
         group = g;
       }
       const svc = service(l);
-      const chans = contacts(l).filter((c) => c[4]).slice(0, 5).map(([label, ic, color]) => `<i style="--c:${color}" title="${esc(label)}">${icon(ic)}</i>`).join("");
+      const chans = contacts(l).slice(0, 4).map(([label, ic, color]) => `<i style="--c:${color}" title="${esc(label)}">${icon(ic)}</i>`).join("");
       html += `<button class="card glass tap" style="--i:${Math.min(i++, 12)}" data-id="${esc(l.id)}" aria-label="${esc(l.name)}, ${esc(l.city)}">
         <div class="thumb">${picture(l, false)}</div>
         <div class="body">
@@ -522,7 +522,7 @@
     if (l.instagram_url) out.push(["Instagram", "camera", "#ff5c93", l.instagram_url, true]);
     if (l.vk_url) out.push(["ВКонтакте", "vk", "#4a7dff", l.vk_url, true]);
     if (src["2gis"]) out.push(["2ГИС", "map", "#5fd068", src["2gis"], false]);
-    if (src.yandex) out.push(["Яндекс Карты", "map", "#ff6a4d", src.yandex, false]);
+    if (src.yandex) out.push(["Яндекс Карты", "map", "#ff4545", src.yandex, false]);
     return out;
   }
 
