@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#050506">
+<title>Client Parser</title>
+<link rel="preload" href="fonts/onest-cyrillic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/onest-cyrillic-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  /* шрифт Onest лежит рядом: Google Fonts с компьютера Егора не открываются */
+  @font-face { font-family: "Onest"; font-weight: 400; font-display: swap; src: url(fonts/onest-cyrillic-400-normal.woff2) format("woff2"); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+  @font-face { font-family: "Onest"; font-weight: 400; font-display: swap; src: url(fonts/onest-latin-400-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Onest"; font-weight: 600; font-display: swap; src: url(fonts/onest-cyrillic-600-normal.woff2) format("woff2"); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+  @font-face { font-family: "Onest"; font-weight: 600; font-display: swap; src: url(fonts/onest-latin-600-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Onest"; font-weight: 700; font-display: swap; src: url(fonts/onest-cyrillic-700-normal.woff2) format("woff2"); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+  @font-face { font-family: "Onest"; font-weight: 700; font-display: swap; src: url(fonts/onest-latin-700-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+  :root {
+    --bg: #050506;
+    --text: #f4f4f5;
+    --text-2: rgba(244, 244, 245, .66);
+    --hint: rgba(244, 244, 245, .46);
+    --line: rgba(255, 255, 255, .08);
+    --line-2: rgba(255, 255, 255, .14);
+    --glass: linear-gradient(180deg, rgba(255, 255, 255, .075) 0%, rgba(255, 255, 255, .03) 100%);
+    --glass-hi: linear-gradient(180deg, rgba(255, 255, 255, .11) 0%, rgba(255, 255, 255, .045) 100%);
+    --blur: blur(18px) saturate(150%);
+    --shadow: inset 0 1px 0 rgba(255, 255, 255, .09), 0 12px 32px -12px rgba(0, 0, 0, .7);
+    --r: 18px;
+    --r-sm: 12px;
+    --safe-top: calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px));
+    --safe-bottom: max(env(safe-area-inset-bottom), var(--tg-safe-area-inset-bottom, 0px));
+    --ease: cubic-bezier(.2, .8, .2, 1);
+    --c-orange: #ff9f4a; --c-violet: #b18cff; --c-yellow: #f5d04c; --c-green: #5ee39a; --c-red: #ff6b6b;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { background: var(--bg); }
+  html, body { margin: 0; color: var(--text); }
+  body {
+    font: 400 16px/1.45 "Onest", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    padding-top: var(--safe-top);
+    min-height: 100vh;
+    font-variant-numeric: tabular-nums;
+  }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px solid rgba(255, 255, 255, .8); outline-offset: 2px; }
+  svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  [hidden] { display: none !important; }
+  ::selection { background: rgba(255, 255, 255, .25); }
+
+  /* ---------- фон: тонкие линии + свет-«вода» ---------- */
+  .bg { position: fixed; inset: 0; z-index: -2; pointer-events: none;
+    background:
+      radial-gradient(120% 60% at 50% -10%, rgba(255, 255, 255, .07), transparent 60%),
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, .035) 0 1px, transparent 1px 8px),
+      var(--bg);
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 55%, rgba(0, 0, 0, .35) 100%);
+            mask-image: linear-gradient(180deg, #000 0%, #000 55%, rgba(0, 0, 0, .35) 100%);
+  }
+  #water { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none;
+    -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 1px, rgba(0, 0, 0, .18) 1px 8px);
+            mask-image: repeating-linear-gradient(90deg, #000 0 1px, rgba(0, 0, 0, .18) 1px 8px);
+  }
+
+  /* ---------- стекло ---------- */
+  .glass { position: relative; background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+    border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow);
+    transition: border-color .25s var(--ease), background .25s var(--ease), transform .2s var(--ease), box-shadow .25s var(--ease); }
+  /* светящаяся окантовка: идёт за курсором */
+  .glass::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none; opacity: 0;
+    background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 0%), #fff, rgba(255, 255, 255, .28) 40%, rgba(255, 255, 255, .06) 75%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+            mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    transition: opacity .3s var(--ease); }
+  .glass.lit::after { opacity: 1; }
+  .glass.tap.lit { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 0 28px -6px rgba(255, 255, 255, .22), 0 18px 48px -16px rgba(0, 0, 0, .8); }
+  @media (hover: hover) {
+    .glass.tap:hover { border-color: var(--line-2); background: var(--glass-hi); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 0 0 1px rgba(255, 255, 255, .04), 0 18px 48px -16px rgba(255, 255, 255, .10); }
+  }
+  .glass.tap:active { transform: scale(.98); border-color: rgba(255, 255, 255, .22); }
+
+  /* ---------- шапка ---------- */
+  .top { position: sticky; top: 0; z-index: 5; padding: 14px 16px 12px; border-bottom: 1px solid transparent; transition: border-color .25s, background .25s; }
+  .top.scrolled { border-bottom-color: var(--line); background: linear-gradient(180deg, rgba(5, 5, 6, .9) 0%, rgba(5, 5, 6, .7) 100%); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+  .top-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+  .top h1 { margin: 0; font-size: 28px; line-height: 1.1; font-weight: 700; letter-spacing: -.025em; display: flex; align-items: baseline; gap: 10px; }
+  .top h1 small { font-size: 15px; font-weight: 400; color: var(--hint); letter-spacing: 0; }
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; border-radius: 14px; }
+  .tab { position: relative; min-height: 40px; border-radius: 10px; font-size: 13.5px; padding: 0 2px; font-weight: 600; color: var(--hint); display: flex; align-items: center; justify-content: center; gap: 6px; transition: background .2s var(--ease), color .2s var(--ease), box-shadow .2s var(--ease); }
+  .tab:hover { color: var(--text-2); }
+  .tab[aria-selected="true"] { color: var(--text); background: rgba(255, 255, 255, .11); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 0 0 1px rgba(255, 255, 255, .07), 0 4px 18px -6px rgba(255, 255, 255, .18); }
+  .tab b { font-weight: 500; font-size: 12px; color: var(--hint); }
+  .tab[aria-selected="true"] b { color: var(--text-2); }
+
+  /* ---------- список ---------- */
+  .list { padding: 4px 16px calc(28px + var(--safe-bottom)); }
+  .group { display: flex; align-items: center; gap: 12px; margin: 18px 2px 10px; font-size: 12px; font-weight: 600; color: var(--hint); text-transform: uppercase; letter-spacing: .08em; }
+  .group::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line), transparent); }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .card { display: flex; flex-direction: column; text-align: left; overflow: hidden; padding: 0; animation: rise .45s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 35ms); }
+  /* матовое стекло как в iOS: сильное размытие и насыщенность — карточка чуть меняет оттенок от цвета фона под ней */
+  .card.glass { background: linear-gradient(180deg, rgba(255, 255, 255, .085) 0%, rgba(255, 255, 255, .035) 100%);
+    -webkit-backdrop-filter: blur(24px) saturate(190%) brightness(1.08); backdrop-filter: blur(24px) saturate(190%) brightness(1.08);
+    border-color: rgba(255, 255, 255, .10); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), inset 0 0 0 1px rgba(255, 255, 255, .02), 0 12px 32px -14px rgba(0, 0, 0, .7); }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+  .thumb { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: rgba(255, 255, 255, .04); }
+  .thumb::after { content: ""; position: absolute; inset: 0; z-index: 2; background: linear-gradient(180deg, transparent 55%, rgba(5, 5, 6, .55)); pointer-events: none; }
+  .thumb img, .hero img { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .6s var(--ease); }
+  @media (hover: hover) { .card:hover .thumb img { transform: scale(1.04); } }
+  .initials { position: absolute; inset: 0; display: grid; place-items: center; font-size: 26px; font-weight: 700; color: rgba(255, 255, 255, .85); letter-spacing: .02em; }
+  .card .body { position: relative; isolation: isolate; padding: 10px 11px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  /* над карточкой фонарь фона гаснет, а светится только нижняя часть карточки — там, где мышка */
+  .card .body::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .3s var(--ease);
+    background: radial-gradient(240px circle at var(--bx, 50%) var(--by, 50%), rgba(255, 255, 255, .18), rgba(255, 255, 255, .06) 40%, transparent 72%); }
+  .card.lit .body::before { opacity: 1; }
+  /* карточка под мышкой: вся окантовка заметно белее остальных */
+  @media (hover: hover) { .card.glass.tap:hover { border-color: rgba(255, 255, 255, .34); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 0 0 1px rgba(255, 255, 255, .06), 0 0 30px -8px rgba(255, 255, 255, .18), 0 18px 48px -16px rgba(0, 0, 0, .8); } }
+  .card .name { font-size: 15px; font-weight: 600; line-height: 1.25; letter-spacing: -.01em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .sub { display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--hint); line-height: 1.3; min-width: 0; }
+  .sub span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub svg.i { width: 12px; height: 12px; }
+
+  /* пилюли: факты о клиенте */
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap;
+    color: var(--c, var(--text-2)); background: color-mix(in srgb, var(--c, #fff) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c, #fff) 30%, transparent);
+    box-shadow: 0 0 14px -4px color-mix(in srgb, var(--c, #fff) 45%, transparent); }
+  .chip svg.i { width: 11px; height: 11px; }
+  .chip.plain { --c: #ffffff; color: var(--text-2); box-shadow: none; background: rgba(255, 255, 255, .05); border-color: var(--line); }
+  .chip .star { color: var(--c-yellow); fill: var(--c-yellow); stroke: none; }
+  .detail .chip { height: 26px; padding: 0 10px; font-size: 13px; }
+
+  /* значки контактов */
+  .foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: auto; padding-top: 4px; min-height: 26px; }
+  .score { display: inline-flex; align-items: center; gap: 3px; font-size: 12.5px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
+  .score svg.i { width: 12px; height: 12px; }
+  .score .star { color: var(--c-yellow); fill: var(--c-yellow); stroke: none; }
+  .score em { font-style: normal; font-weight: 400; color: var(--hint); }
+  .ch { display: flex; gap: 4px; min-width: 0; overflow: hidden; }
+  .ch i { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; color: var(--c);
+    background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 32%, transparent); }
+  .ch svg.i { width: 14px; height: 14px; }
+
+  .skel { border-radius: var(--r); aspect-ratio: 16 / 18; background: linear-gradient(100deg, rgba(255, 255, 255, .03) 30%, rgba(255, 255, 255, .08) 50%, rgba(255, 255, 255, .03) 70%); background-size: 220% 100%; animation: shimmer 1.3s linear infinite; border: 1px solid var(--line); }
+  @keyframes shimmer { to { background-position: -220% 0; } }
+
+  .empty { text-align: center; color: var(--hint); padding: 64px 24px; font-size: 15px; }
+  .empty .ring { width: 64px; height: 64px; margin: 0 auto 16px; border-radius: 20px; display: grid; place-items: center; color: var(--text-2); }
+  .empty .ring svg.i { width: 28px; height: 28px; stroke-width: 1.5; }
+  .empty strong { display: block; color: var(--text); font-size: 18px; font-weight: 600; margin-bottom: 4px; letter-spacing: -.01em; }
+
+  /* ---------- карточка клиента ---------- */
+  .detail { padding: 12px 16px calc(100px + var(--safe-bottom)); animation: enter .3s var(--ease); }
+  @keyframes enter { from { opacity: 0; transform: translateY(8px); } }
+  .hero { border-radius: var(--r); overflow: hidden; aspect-ratio: 16 / 10; position: relative; padding: 0; }
+  .hero .initials { font-size: 48px; }
+  .hero-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .detail h2 { margin: 22px 0 8px; font-size: 26px; line-height: 1.15; font-weight: 700; letter-spacing: -.025em; }
+  .detail .sub { font-size: 14px; color: var(--text-2); gap: 6px; flex-wrap: wrap; }
+  .detail .sub svg.i { width: 14px; height: 14px; color: var(--hint); }
+  .detail .sub span { white-space: normal; }
+  .detail .chips { margin-top: 12px; gap: 6px; }
+
+  .section { margin-top: 26px; }
+  .section h3 { margin: 0 4px 10px; font-size: 12px; font-weight: 600; color: var(--hint); text-transform: uppercase; letter-spacing: .08em; }
+  .box { overflow: hidden; }
+  .box p { margin: 0; padding: 14px 16px; font-size: 15px; color: var(--text-2); }
+  .box ul { margin: 0; padding: 2px 16px 14px 34px; font-size: 15px; color: var(--text-2); }
+  .box li + li { margin-top: 4px; }
+  .row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 0 14px; text-align: left; font-size: 16px; font-weight: 500; transition: background .2s var(--ease); }
+  .row + .row { border-top: 1px solid var(--line); }
+  .row:active { background: rgba(255, 255, 255, .06); }
+  @media (hover: hover) { .row:hover { background: rgba(255, 255, 255, .05); } .row:hover .chev { transform: translateX(2px); color: var(--text); } }
+  .row .ico { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: var(--c); flex: none;
+    background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 32%, transparent); box-shadow: 0 0 16px -6px var(--c); }
+  .row .ico svg.i { width: 17px; height: 17px; }
+  .row span { flex: 1; min-width: 0; }
+  .row .chev { color: var(--hint); width: 18px; height: 18px; transition: transform .2s var(--ease), color .2s; }
+
+  .msg { white-space: pre-wrap; padding: 16px; font-size: 15px; line-height: 1.55; color: var(--text); user-select: text; -webkit-user-select: text; }
+  .btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 16px; border-radius: 14px; font-size: 15px; font-weight: 600; color: var(--text); }
+  .btn svg.i { width: 18px; height: 18px; }
+  /* главная кнопка: белая, как у дорогих приложений */
+  .btn.solid { background: #f4f4f5; color: #0a0a0b; border: 1px solid #fff; box-shadow: 0 0 0 1px rgba(255, 255, 255, .1), 0 8px 28px -8px rgba(255, 255, 255, .35), inset 0 -2px 0 rgba(0, 0, 0, .08); transition: transform .15s var(--ease), box-shadow .25s var(--ease); }
+  @media (hover: hover) { .btn.solid:hover { box-shadow: 0 0 0 1px rgba(255, 255, 255, .2), 0 10px 40px -6px rgba(255, 255, 255, .5), inset 0 -2px 0 rgba(0, 0, 0, .08); } }
+  .btn.solid:active { transform: scale(.97); }
+  .btn.wide { width: 100%; margin-top: 10px; }
+  .status-note { display: flex; align-items: center; gap: 8px; margin-top: 14px; padding: 11px 14px; border-radius: var(--r-sm); font-size: 14px; color: var(--text-2); }
+  .status-note svg.i { width: 16px; height: 16px; color: var(--c, var(--text-2)); }
+  .status-note b { color: var(--text); font-weight: 600; }
+  .note { display: block; width: 100%; min-height: 92px; padding: 14px 16px; border: 0; resize: vertical; background: transparent; color: var(--text);
+    font: inherit; font-size: 15px; line-height: 1.5; outline: none; }
+  .note::placeholder { color: var(--hint); }
+  .note-state { margin: 8px 4px 0; font-size: 12.5px; color: var(--hint); min-height: 18px; }
+  .bar .more { grid-column: 1 / -1; justify-content: center; min-height: 40px; font-size: 14px; color: var(--hint); }
+  .bar .more:hover { color: var(--text); }
+
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; padding: 12px 16px calc(12px + var(--safe-bottom));
+    background: linear-gradient(180deg, rgba(5, 5, 6, .55), rgba(5, 5, 6, .92)); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border-top: 1px solid var(--line); }
+
+  .toast { position: fixed; left: 50%; bottom: calc(92px + var(--safe-bottom)); transform: translate(-50%, 16px); opacity: 0; z-index: 9; padding: 11px 18px; border-radius: 14px; font-size: 14px; pointer-events: none;
+    background: rgba(30, 30, 33, .72); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border: 1px solid var(--line-2); box-shadow: 0 12px 40px -10px rgba(0, 0, 0, .8);
+    transition: opacity .25s var(--ease), transform .25s var(--ease); max-width: calc(100% - 32px); text-align: center; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* вход в браузере */
+  .login { max-width: 420px; margin: 14vh auto 0; padding: 36px 28px 28px; text-align: center; border-radius: 24px; }
+  .login .mark { width: 56px; height: 56px; margin: 0 auto 18px; border-radius: 16px; display: grid; place-items: center; }
+  .login .mark svg.i { width: 26px; height: 26px; }
+  .login h1 { margin: 0 0 8px; font-size: 28px; font-weight: 700; letter-spacing: -.025em; }
+  .login p { margin: 0 0 24px; color: var(--text-2); font-size: 15px; }
+  .login .widget { min-height: 48px; display: flex; justify-content: center; }
+  .login .fine { margin: 22px 0 0; font-size: 13px; color: var(--hint); }
+  .login .fine a { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--line-2); }
+  .ghost { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 14px; border-radius: 12px; font-size: 14px; color: var(--text-2); }
+  .banner { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; font-size: 15px; font-weight: 600; text-align: left; }
+  .banner svg.i { width: 18px; height: 18px; }
+  .back { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; margin: 0 0 10px -6px; padding: 0 10px 0 6px; border-radius: 12px; color: var(--text-2); font-size: 15px; }
+  .back:hover { color: var(--text); background: rgba(255, 255, 255, .05); }
+  .back svg.i { transform: rotate(180deg); }
+
+  @media (min-width: 640px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .detail, .list { max-width: 720px; margin: 0 auto; }
+    /* шапка во всю ширину экрана, чтобы линия под ней шла от края до края; содержимое — по колонке */
+    .top { padding-left: max(16px, calc((100% - 720px) / 2 + 16px)); padding-right: max(16px, calc((100% - 720px) / 2 + 16px)); } }
+
+  /* компьютер: широкий экран */
+  @media (min-width: 1024px) {
+    .list { max-width: 1320px; padding-left: 40px; padding-right: 40px; }
+    .top { padding-left: max(40px, calc((100% - 1320px) / 2 + 40px)); padding-right: max(40px, calc((100% - 1320px) / 2 + 40px)); }
+    .top { padding-top: 28px; display: grid; grid-template-columns: 1fr auto; align-items: end; column-gap: 24px; }
+    .top .banner { grid-column: 1 / -1; }
+    .top-row { margin-bottom: 0; }
+    .top h1 { font-size: 34px; }
+    .tabs { width: 540px; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+    .card { cursor: pointer; }
+    .card.tap:hover { transform: translateY(-3px); }
+    .detail { max-width: 1240px; padding: 28px 40px 56px; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 40px; align-items: start; }
+    .d-left { position: sticky; top: 28px; }
+    .detail h2 { margin-top: 0; font-size: 34px; }
+    .bar { position: static; padding: 0; margin-top: 28px; border: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .toast { bottom: 32px; }
+  }
+  /* значок Netlify скрыт по решению Егора (13.12.2026), риск на нём; если Netlify вернёт значок — переезд на другой хостинг */
+  #nl-badge-frame { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } #water { display: none; } }
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+<canvas id="water" aria-hidden="true"></canvas>
+<header class="top" id="top">
+  <button class="banner glass tap" id="to-browser" hidden></button>
+  <div class="top-row"><h1>Client Parser<small id="total"></small></h1></div>
+  <div class="tabs glass" role="tablist" aria-label="Статус клиентов">
+    <button class="tab" role="tab" data-tab="new" aria-selected="true">Новые<b data-count="new"></b></button>
+    <button class="tab" role="tab" data-tab="written" aria-selected="false">Написал<b data-count="written"></b></button>
+    <button class="tab" role="tab" data-tab="replied" aria-selected="false">Ответили<b data-count="replied"></b></button>
+    <button class="tab" role="tab" data-tab="archive" aria-selected="false">Архив<b data-count="archive"></b></button>
+  </div>
+</header>
+<main id="app" class="list" aria-live="polite"></main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  "use strict";
+  const FN_URL = "https://egwfiqyvbcjoyilygorj.supabase.co/functions/v1/miniapp";
+  const BOT = "ParserClientBot_bot";
+  const tg = window.Telegram && window.Telegram.WebApp;
+
+  // ---------- Telegram ----------
+  function initData() {
+    if (tg && tg.initData) return tg.initData;
+    // запасной путь: SDK не загрузился, а данные пришли в адресе
+    const h = new URLSearchParams(location.hash.slice(1));
+    return h.get("tgWebAppData") || "";
+  }
+  const LOGIN_KEY = "parser_login";
+  const inTelegram = () => !!initData();
+  function savedLogin() { try { return JSON.parse(localStorage.getItem(LOGIN_KEY) || "null"); } catch (_) { return null; } }
+  const DESKTOP = ["tdesktop", "macos", "weba", "webk", "web", "unigram"];
+  const can = (v) => !!(tg && tg.isVersionAtLeast && tg.isVersionAtLeast(v));
+  const haptic = (kind) => { try { if (can("6.1")) kind === "ok" ? tg.HapticFeedback.notificationOccurred("success") : tg.HapticFeedback.impactOccurred("light"); } catch (_) {} };
+  function openUrl(url) {
+    if (!url) return;
+    if (!inTelegram()) return void window.open(url, "_blank", "noopener");
+    if (/^https?:\/\/t\.me\//i.test(url) && tg.openTelegramLink) return tg.openTelegramLink(url);
+    if (tg.openLink) return tg.openLink(url);
+    window.open(url, "_blank", "noopener");
+  }
+  if (tg && inTelegram()) {
+    tg.ready();
+    tg.expand();
+    try {
+      if (can("6.9")) { tg.setHeaderColor("#050506"); tg.setBackgroundColor("#050506"); }
+      else if (can("6.1")) { tg.setHeaderColor("bg_color"); tg.setBackgroundColor("bg_color"); }
+      if (can("7.10") && tg.setBottomBarColor) tg.setBottomBarColor("#050506");
+    } catch (_) {}
+  }
+
+  // ---------- иконки (Lucide, MIT) ----------
+  const P = {
+    star: '<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/>',
+    pin: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>',
+    users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+    chev: '<path d="m9 18 6-6-6-6"/>',
+    copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/>',
+    expand: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
+    phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>',
+    send: '<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
+    bag: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>',
+    camera: '<rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".5"/>',
+    chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+    map: '<path d="M1 6v16l7-4 8 4 7-4V2l-7 4-8-4-7 4z"/><path d="M8 2v16M16 6v16"/>',
+    globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+    inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+    alert: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>',
+    undo: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>',
+    skip: '<path d="M18 6 6 18M6 6l12 12"/>',
+    nosite: '<path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10"/><circle cx="12" cy="12" r="10"/><path d="m4 4 16 16"/>',
+    lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  };
+  const icon = (n, cls = "") => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+
+  // ---------- утилиты ----------
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? b : c; };
+  const short = (n) => n >= 10000 ? Math.round(n / 1000) + "K" : n >= 1000 ? (n / 1000).toFixed(1).replace(".", ",").replace(",0", "") + "K" : String(n);
+  function initials(name) {
+    const w = String(name || "?").replace(/[^\p{L}\p{N} ]/gu, " ").trim().split(/\s+/).filter(Boolean);
+    return ((w[0] || "?")[0] + (w[1] ? w[1][0] : "")).toUpperCase();
+  }
+  function tint(name) {
+    let h = 0; for (const ch of String(name)) h = (h * 31 + ch.codePointAt(0)) % 360;
+    return `radial-gradient(120% 120% at 20% 0%, hsl(${h} 30% 26%), hsl(${h} 20% 9%))`;
+  }
+  function picture(l, big) {
+    const src = l.hero_url || (l.photo_urls && l.photo_urls[0]) || l.logo_url;
+    const fallback = `<div class="initials" style="background:${tint(l.name)}">${esc(initials(l.name))}</div>`;
+    if (!src) return fallback;
+    return `${fallback}<img src="${esc(src)}" alt="" loading="${big ? "eager" : "lazy"}" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">`;
+  }
+  // вид услуг коротко: «Тонировка стёкол авто в Екатеринбурге» → «Тонировка стёкол авто»
+  function service(l) {
+    const c = (l.categories || []).find(Boolean); if (!c) return "";
+    return String(c).split(/\s+\/\s+|,|\s+в\s+[А-ЯЁ]/)[0].trim();
+  }
+  // пилюли — только факты, которые парсер видел
+  function siteChip(l) {
+    const w = String(l.website || "");
+    if (!w) return `<span class="chip" style="--c:var(--c-orange)">${icon("nosite")}Без сайта</span>`;
+    if (/(vk\.(com|link)|instagram\.com|taplink|t\.me\/|ok\.ru|linktr\.ee)/i.test(w)) return `<span class="chip" style="--c:var(--c-violet)">Соцсеть вместо сайта</span>`;
+    if ((l.site_problems || []).filter(Boolean).length) return `<span class="chip" style="--c:var(--c-yellow)">Слабый сайт</span>`;
+    return "";
+  }
+  function scoreChip(l, full) {
+    if (l.rating) return `<span class="chip plain">${icon("star", "star")}${esc(String(l.rating).replace(".", ","))}${l.reviews ? `<span style="color:var(--hint);font-weight:500">· ${esc(full ? `${l.reviews} ${plural(l.reviews, "отзыв", "отзыва", "отзывов")}` : l.reviews)}</span>` : ""}</span>`;
+    if (l.followers) return `<span class="chip plain">${icon("users")}${esc(full ? `${l.followers} ${plural(l.followers, "подписчик", "подписчика", "подписчиков")}` : short(l.followers))}</span>`;
+    return "";
+  }
+  function scoreLine(l) {
+    if (l.rating) return `<span class="score">${icon("star", "star")}${esc(String(l.rating).replace(".", ","))}${l.reviews ? `<em>· ${esc(l.reviews)}</em>` : ""}</span>`;
+    if (l.followers) return `<span class="score">${icon("users")}${esc(short(l.followers))}</span>`;
+    return "";
+  }
+  function dayLabel(iso) {
+    const d = new Date(iso), now = new Date();
+    const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const diff = Math.round((day(now) - day(d)) / 864e5);
+    if (diff === 0) return "Сегодня";
+    if (diff === 1) return "Вчера";
+    return d.toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
+  }
+  let toastTimer;
+  function toast(text) {
+    const t = $("#toast"); t.textContent = text; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+  }
+
+  // ---------- сервер ----------
+  async function api(body) {
+    const r = await fetch(FN_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...(inTelegram() ? { initData: initData() } : { login: savedLogin() }), ...body }) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(data.error || "http_" + r.status); e.status = r.status; throw e; }
+    return data;
+  }
+
+  // ---------- состояние ----------
+  const state = { leads: [], tab: "new", openId: null, scrollY: 0 };
+  const byId = (id) => state.leads.find((l) => l.id === id);
+
+  // ---------- статусы ----------
+  const STATUS = {
+    new: { label: "Новый", icon: "undo", color: "var(--text-2)", toast: "Вернул в новые", tab: "new" },
+    written: { label: "Написал", icon: "send", color: "#4cb8f5", toast: "Отмечено: написал. Напомню через 3 дня, если не ответят", tab: "written" },
+    replied: { label: "Ответил", icon: "chat", color: "var(--c-violet)", toast: "Отмечено: ответил", tab: "replied" },
+    deal: { label: "Договорились", icon: "check", color: "var(--c-green)", toast: "Договорились — отлично!", tab: "replied" },
+    refused: { label: "Отказ", icon: "skip", color: "var(--c-red)", toast: "Отмечено: отказ", tab: "archive" },
+    skipped: { label: "Пропущен", icon: "skip", color: "var(--hint)", toast: "Пропущен", tab: "archive" },
+  };
+  const tabOf = (l) => (STATUS[l.status] || STATUS.new).tab;
+  function ago(iso) {
+    const d = new Date(iso); if (isNaN(d)) return "";
+    const days = Math.floor((Date.now() - d.getTime()) / 864e5);
+    const date = d.toLocaleDateString("ru-RU", { day: "numeric", month: "short" }).replace(".", "");
+    return days <= 0 ? "сегодня" : days === 1 ? "вчера" : `${date}, ${days} ${plural(days, "день", "дня", "дней")} назад`;
+  }
+  function statusChip(l) {
+    if (l.status === "written" && l.status_at) {
+      const days = Math.floor((Date.now() - new Date(l.status_at).getTime()) / 864e5);
+      return days >= 3 ? `<span class="chip" style="--c:var(--c-yellow)">Напомнить · ${days} дн.</span>` : "";
+    }
+    if (["replied", "deal", "refused"].includes(l.status)) { const s = STATUS[l.status]; return `<span class="chip" style="--c:${s.color}">${s.label}</span>`; }
+    return "";
+  }
+  // кнопки внизу карточки: следующий шаг воронки
+  function actions(l) {
+    const b = (status, label, ic, cls) => `<button class="btn ${cls}" data-status="${status}">${icon(ic)}${label}</button>`;
+    const back = (status, label) => `<button class="ghost more" data-status="${status}">${icon("undo")}${label}</button>`;
+    switch (l.status) {
+      case "written": return b("refused", "Отказ", "skip", "glass tap") + b("replied", "Ответил", "chat", "solid") + back("new", "Вернуть в новые");
+      case "replied": return b("refused", "Отказ", "skip", "glass tap") + b("deal", "Договорились", "check", "solid") + back("written", "Вернуть в «Написал»");
+      case "deal": return b("refused", "Отказ", "skip", "glass tap") + b("replied", "Отменить", "undo", "glass tap");
+      case "refused": case "skipped": return `<button class="btn glass tap" style="grid-column:1/-1" data-status="new">${icon("undo")}Вернуть в новые</button>`;
+      default: return b("skipped", "Пропустить", "skip", "glass tap") + b("written", "Написал", "check", "solid");
+    }
+  }
+
+  // ---------- экраны ----------
+  function renderList() {
+    $("#top").hidden = false;
+    const app = $("#app"); app.className = "list";
+    const counts = { new: 0, written: 0, replied: 0, archive: 0 };
+    for (const l of state.leads) counts[tabOf(l)]++;
+    for (const k in counts) $(`[data-count="${k}"]`).textContent = counts[k] ? String(counts[k]) : "";
+    document.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === state.tab)));
+    $("#total").textContent = state.leads.length ? String(state.leads.length) : "";
+
+    const items = state.leads.filter((l) => tabOf(l) === state.tab);
+    if (!items.length) {
+      const text = { new: ["Новых клиентов нет", "Утром парсер пришлёт свежих"], written: ["Пока никому не написал", "Нажми «Написал» в карточке клиента"], replied: ["Пока никто не ответил", "Когда ответят — нажми «Ответил» в карточке"], archive: ["Архив пуст", "Сюда попадут пропущенные и отказавшиеся"] }[state.tab];
+      app.innerHTML = `<div class="empty"><div class="ring glass">${icon("inbox")}</div><strong>${text[0]}</strong>${text[1]}</div>`;
+      return;
+    }
+    let html = "", group = null, i = 0;
+    for (const l of items) {
+      const g = dayLabel(l.created_at);
+      if (g !== group) {
+        if (group !== null) html += "</div>";
+        const n = items.filter((x) => dayLabel(x.created_at) === g).length;
+        html += `<div class="group">${esc(g)} · ${n}</div><div class="grid">`;
+        group = g;
+      }
+      const svc = service(l);
+      const chans = contacts(l).filter((c) => c[4]).slice(0, 5).map(([label, ic, color]) => `<i style="--c:${color}" title="${esc(label)}">${icon(ic)}</i>`).join("");
+      html += `<button class="card glass tap" style="--i:${Math.min(i++, 12)}" data-id="${esc(l.id)}" aria-label="${esc(l.name)}, ${esc(l.city)}">
+        <div class="thumb">${picture(l, false)}</div>
+        <div class="body">
+          ${statusChip(l) || siteChip(l) ? `<div class="chips">${statusChip(l) || siteChip(l)}</div>` : ""}
+          <div class="name">${esc(l.name)}</div>
+          <div class="sub">${icon("pin")}<span>${esc(l.city)}${svc ? " · " + esc(svc) : ""}</span></div>
+          <div class="foot"><div class="ch">${chans}</div>${scoreLine(l)}</div>
+        </div>
+      </button>`;
+    }
+    app.innerHTML = html + "</div>";
+  }
+
+  // [название, иконка, цвет, ссылка, канал для сообщения]
+  function contacts(l) {
+    const msg = l.message || "";
+    const out = [];
+    const src = l.sources || {};
+    if (l.whatsapp) out.push(["WhatsApp", "phone", "#3ddc84", `https://wa.me/${encodeURIComponent(l.whatsapp)}${msg ? "?text=" + encodeURIComponent(msg) : ""}`, true]);
+    if (l.telegram) out.push(["Telegram", "send", "#4cb8f5", `https://t.me/${encodeURIComponent(String(l.telegram).replace(/^@/, ""))}`, true]);
+    if (l.avito_url) out.push(["Авито", "bag", "#2fb5ff", l.avito_url, true]);
+    if (l.instagram_url) out.push(["Instagram", "camera", "#ff5c93", l.instagram_url, true]);
+    if (l.vk_url) out.push(["ВКонтакте", "chat", "#5b8cff", l.vk_url, true]);
+    if (src["2gis"]) out.push(["2ГИС", "map", "#5fd068", src["2gis"], false]);
+    if (src.yandex) out.push(["Яндекс Карты", "map", "#ff6a4d", src.yandex, false]);
+    return out;
+  }
+
+  function renderDetail(l) {
+    $("#top").hidden = true;
+    const app = $("#app"); app.className = "detail";
+    const rows = contacts(l).map(([label, ic, color], i) =>
+      `<button class="row" data-link="${i}">
+        <span class="ico" style="--c:${color}">${icon(ic)}</span><span>${esc(label)}</span>${icon("chev", "chev")}
+      </button>`).join("");
+    const problems = (l.site_problems || []).filter(Boolean);
+    const st = STATUS[l.status];
+    const statusNote = st && l.status !== "new" ? `<div class="status-note glass" style="--c:${st.color}">${icon(st.icon)}<span><b>${st.label}</b>${l.status_at ? " · " + esc(ago(l.status_at)) : ""}</span></div>` : "";
+    const back = inTelegram() && can("6.1") ? "" : `<button class="back" id="back">${icon("chev")}Назад</button>`;
+    const svc = service(l);
+    const chips = siteChip(l) + scoreChip(l, true);
+    app.innerHTML = `
+      <div class="d-left">${back}
+      <div class="hero glass">${picture(l, true)}</div>
+      ${l.hero_url ? `<div class="hero-actions">
+        <button class="btn glass tap" id="save">${icon("download")}Сохранить</button>
+        <button class="btn glass tap" id="zoom">${icon("expand")}Открыть</button>
+      </div>` : ""}
+      </div><div class="d-right">
+      <h2>${esc(l.name)}</h2>
+      <div class="sub">${icon("pin")}<span>${esc(l.city)}${svc ? " · " + esc(svc) : ""}</span></div>
+      ${chips ? `<div class="chips">${chips}</div>` : ""}
+      ${statusNote}
+      ${l.status !== "new" || l.note ? `<section class="section"><h3>Заметка</h3>
+        <div class="box glass"><textarea class="note" id="note" maxlength="2000" placeholder="Что ответил, о чём договорились, когда напомнить…">${esc(l.note || "")}</textarea></div>
+        <div class="note-state" id="note-state" aria-live="polite"></div>
+      </section>` : ""}
+      <section class="section"><h3>Где написать</h3>
+        <div class="box glass">${rows || `<p>Контактов для сообщения нет</p>`}</div>
+      </section>
+      <section class="section"><h3>Что написать</h3>
+        <div class="box glass"><div class="msg" id="msg">${l.message ? esc(l.message) : "Текст ещё не готов"}</div></div>
+        ${l.message ? `<button class="btn solid wide" id="copy">${icon("copy")}Скопировать текст</button>` : ""}
+      </section>
+      ${l.reason || problems.length || l.website ? `<section class="section"><h3>Почему подходит</h3><div class="box glass">
+        ${l.reason ? `<p>${esc(l.reason)}</p>` : ""}
+        ${problems.length ? `<ul>${problems.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
+        ${l.website ? `<button class="row" id="site"><span class="ico" style="--c:#d4d4d8">${icon("globe")}</span><span>Их сайт</span>${icon("chev", "chev")}</button>` : ""}
+      </div></section>` : ""}
+      <div class="bar" id="bar">
+        ${actions(l)}
+      </div></div>`;
+    const backBtn = $("#back"); if (backBtn) backBtn.addEventListener("click", () => history.back());
+    const links = contacts(l);
+    app.querySelectorAll("[data-link]").forEach((b) => b.addEventListener("click", () => { haptic(); openUrl(links[+b.dataset.link][3]); }));
+    const site = $("#site"); if (site) site.addEventListener("click", () => openUrl(/^https?:/i.test(l.website) ? l.website : "https://" + l.website));
+    const copy = $("#copy"); if (copy) copy.addEventListener("click", () => copyText(l.message, copy));
+    const save = $("#save"); if (save) save.addEventListener("click", () => saveImage(l));
+    const zoom = $("#zoom"); if (zoom) zoom.addEventListener("click", () => openUrl(l.hero_url));
+    app.querySelectorAll("[data-status]").forEach((b) => b.addEventListener("click", () => setStatus(l, b.dataset.status)));
+    const note = $("#note"); if (note) bindNote(l, note);
+    window.scrollTo(0, 0);
+  }
+
+  // ---------- действия ----------
+  async function copyText(text, btn) {
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch (_) {
+      const ta = document.createElement("textarea"); ta.value = text; ta.setAttribute("readonly", "");
+      ta.style.cssText = "position:fixed;top:0;left:0;opacity:0"; document.body.appendChild(ta);
+      ta.select(); ta.setSelectionRange(0, text.length);
+      try { ok = document.execCommand("copy"); } catch (_) {}
+      ta.remove();
+    }
+    if (ok) {
+      haptic("ok");
+      btn.innerHTML = `${icon("check")}Скопировано`;
+      setTimeout(() => { btn.innerHTML = `${icon("copy")}Скопировать текст`; }, 2000);
+    } else {
+      toast("Не получилось скопировать — выдели текст пальцем");
+    }
+  }
+
+  function saveImage(l) {
+    const name = (l.name || "nabrosok").replace(/[^\p{L}\p{N}]+/gu, "_").slice(0, 40) + ".png";
+    if (can("8.0") && tg.downloadFile) {
+      try { tg.downloadFile({ url: l.hero_url, file_name: name }); return; } catch (_) {}
+    }
+    openUrl(l.hero_url);
+    toast("Зажми картинку и выбери «Сохранить»");
+  }
+
+  async function setStatus(l, status) {
+    const prev = l.status, prevAt = l.status_at;
+    l.status = status; l.status_at = new Date().toISOString();
+    haptic(["written", "replied", "deal"].includes(status) ? "ok" : "");
+    goList();
+    toast(STATUS[status].toast);
+    try { await api({ action: "status", id: l.id, status }); }
+    catch (e) { l.status = prev; l.status_at = prevAt; renderList(); toast("Не сохранилось — нет связи. Попробуй ещё раз"); }
+  }
+
+  // заметка сохраняется сама: через секунду после ввода и при выходе из поля
+  function bindNote(l, el) {
+    const state = $("#note-state");
+    let timer = 0, saved = l.note || "";
+    const save = async () => {
+      clearTimeout(timer);
+      const text = el.value;
+      if (text === saved) return;
+      state.textContent = "Сохраняю…";
+      try { await api({ action: "note", id: l.id, note: text }); saved = text; l.note = text; state.textContent = "Сохранено"; }
+      catch (_) { state.textContent = "Не сохранилось — нет связи"; }
+    };
+    el.addEventListener("input", () => { clearTimeout(timer); state.textContent = ""; timer = setTimeout(save, 1000); });
+    el.addEventListener("blur", save);
+  }
+
+  // ---------- навигация ----------
+  function openLead(id) {
+    const l = byId(id); if (!l) return;
+    state.scrollY = window.scrollY; state.openId = id;
+    renderDetail(l);
+    if (tg && tg.BackButton && can("6.1")) tg.BackButton.show();
+    else history.pushState({ id }, "");
+  }
+  function goList() {
+    state.openId = null;
+    if (tg && tg.BackButton && can("6.1")) tg.BackButton.hide();
+    renderList();
+    window.scrollTo(0, state.scrollY);
+  }
+  if (tg && tg.BackButton) tg.BackButton.onClick(goList);
+  window.addEventListener("popstate", () => { if (state.openId) goList(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.openId && !inTelegram()) history.back(); });
+
+  document.querySelector(".tabs").addEventListener("click", (e) => {
+    const t = e.target.closest(".tab"); if (!t || t.dataset.tab === state.tab) return;
+    state.tab = t.dataset.tab; state.scrollY = 0; haptic(); renderList(); window.scrollTo(0, 0);
+  });
+  $("#app").addEventListener("click", (e) => { const c = e.target.closest(".card"); if (c) { haptic(); openLead(c.dataset.id); } });
+  window.addEventListener("scroll", () => $("#top").classList.toggle("scrolled", window.scrollY > 4), { passive: true });
+
+  // ---------- загрузка ----------
+  function showError(title, text, retry) {
+    $("#app").className = "list";
+    $("#app").innerHTML = `<div class="empty"><div class="ring glass">${icon("alert")}</div><strong>${esc(title)}</strong>${esc(text)}
+      ${retry ? `<button class="btn solid wide" id="retry" style="max-width:240px;margin:20px auto 0">Повторить</button>` : ""}</div>`;
+    const r = $("#retry"); if (r) r.addEventListener("click", load);
+  }
+  async function load() {
+    if (!inTelegram() && !savedLogin()) return showLogin();
+    $("#top").hidden = false;
+    const desktopTg = inTelegram() && DESKTOP.includes(tg.platform);
+    const tb = $("#to-browser"); tb.hidden = !desktopTg;
+    if (desktopTg) tb.innerHTML = `${icon("expand")}Открыть на весь экран в браузере`;
+    $("#app").className = "list";
+    $("#app").innerHTML = `<div class="group">Загружаю</div><div class="grid">${'<div class="skel"></div>'.repeat(6)}</div>`;
+    try {
+      const { leads } = await api({ action: "list" });
+      state.leads = leads || [];
+      if (state.openId && byId(state.openId)) renderDetail(byId(state.openId)); else renderList();
+    } catch (e) {
+      if (e.status === 401 && !inTelegram()) { localStorage.removeItem(LOGIN_KEY); return showLogin("Вход устарел — войди ещё раз"); }
+      if (e.status === 401) showError("Сессия устарела", "Закрой приложение и открой его заново из бота", false);
+      else if (e.status === 403) showError("Нет доступа", "Это приложение открывается только у владельца", false);
+      else showError("Нет связи", "Не получилось загрузить клиентов. Проверь интернет", true);
+    }
+  }
+  function showLogin(note) {
+    $("#top").hidden = true;
+    const app = $("#app"); app.className = "list";
+    app.innerHTML = `<div class="login glass">
+        <div class="mark glass">${icon("lock")}</div>
+        <h1>Client Parser</h1>
+        <p>${esc(note || "Войди через Telegram — откроется твой список клиентов")}</p>
+        <div class="widget" id="widget"></div>
+        <p class="fine">Пускает только владельца. На телефоне открывай через бота <a href="https://t.me/${BOT}">@${BOT}</a></p>
+      </div>`;
+    const sc = document.createElement("script");
+    sc.async = true;
+    sc.src = "https://telegram.org/js/telegram-widget.js?22";
+    sc.setAttribute("data-telegram-login", BOT);
+    sc.setAttribute("data-size", "large");
+    sc.setAttribute("data-radius", "12");
+    sc.setAttribute("data-onauth", "onTelegramAuth(user)");
+    sc.setAttribute("data-request-access", "write");
+    $("#widget").appendChild(sc);
+  }
+  window.onTelegramAuth = (user) => { localStorage.setItem(LOGIN_KEY, JSON.stringify(user)); load(); };
+  $("#to-browser").addEventListener("click", () => { tg.openLink(location.origin + location.pathname); });
+
+  // ---------- свет: окантовка стекла и «вода» на фоне ----------
+  // окантовка светится там, где курсор или палец
+  let litEl = null;
+  function lightRim(e) {
+    const g = e.target.closest && e.target.closest(".glass");
+    if (litEl && litEl !== g) litEl.classList.remove("lit");
+    litEl = g;
+    if (!g) return;
+    const r = g.getBoundingClientRect();
+    g.style.setProperty("--mx", (e.clientX - r.left) + "px");
+    g.style.setProperty("--my", (e.clientY - r.top) + "px");
+    g.classList.add("lit");
+    const body = g.classList.contains("card") && g.querySelector(".body");
+    if (body) { const b = body.getBoundingClientRect(); body.style.setProperty("--bx", (e.clientX - b.left) + "px"); body.style.setProperty("--by", (e.clientY - b.top) + "px"); }
+  }
+  document.addEventListener("pointermove", lightRim, { passive: true });
+  document.addEventListener("pointerdown", lightRim, { passive: true });
+  document.addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse" && litEl) { const el = litEl; setTimeout(() => el.classList.remove("lit"), 350); } }, { passive: true });
+  document.addEventListener("pointerleave", () => { if (litEl) litEl.classList.remove("lit"); litEl = null; });
+
+  // мягкий белый свет за мышкой; виден на тонких линиях фона (кругов-волн нет — Егор попросил убрать)
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const cv = $("#water"), ctx = cv.getContext("2d");
+  const W = { w: 0, h: 0, dpr: 1, glow: null, raf: 0 };
+  function resize() {
+    W.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W.w = innerWidth; W.h = innerHeight;
+    cv.width = Math.round(W.w * W.dpr); cv.height = Math.round(W.h * W.dpr);
+    ctx.setTransform(W.dpr, 0, 0, W.dpr, 0, 0);
+    kick();
+  }
+  function kick() { if (!W.raf && !reduce && !document.hidden) W.raf = requestAnimationFrame(frame); }
+  function frame() {
+    W.raf = 0;
+    ctx.clearRect(0, 0, W.w, W.h);
+    // мягкий свет под курсором
+    if (W.glow) {
+      const g = W.glow; g.x += (g.tx - g.x) * .14; g.y += (g.ty - g.y) * .14; g.a += ((g.on ? 1 : 0) - g.a) * .08;
+      if (g.a > .01) {
+        const rg = ctx.createRadialGradient(g.x, g.y, 0, g.x, g.y, 480);
+        // плавное затухание без яркого пятна в центре (кривая Гаусса)
+        for (let k = 0; k <= 10; k++) { const t = k / 10; rg.addColorStop(t, `rgba(255,255,255,${(.32 * Math.exp(-t * t * 4.5) * (1 - t)) * g.a})`); }
+        ctx.fillStyle = rg; ctx.fillRect(g.x - 480, g.y - 480, 960, 960);
+      }
+    }
+    const busy = W.glow && (W.glow.on || W.glow.a > .01);
+    if (busy) kick();
+  }
+  if (!reduce) {
+    addEventListener("resize", resize);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) kick(); });
+    document.addEventListener("pointermove", (e) => {
+      if (e.pointerType !== "mouse") return;
+      if (!W.glow) W.glow = { x: e.clientX, y: e.clientY, tx: e.clientX, ty: e.clientY, a: 0, on: true };
+      // над карточкой фонарь фона гаснет (свет есть только внутри карточки), вышел — снова горит
+      W.glow.tx = e.clientX; W.glow.ty = e.clientY; W.glow.on = !(e.target.closest && e.target.closest(".card"));
+      kick();
+    }, { passive: true });
+    document.documentElement.addEventListener("mouseleave", () => { if (W.glow) { W.glow.on = false; kick(); } });
+    resize();
+  }
+
+  load();
+})();
+</script>
+</body>
+</html>
