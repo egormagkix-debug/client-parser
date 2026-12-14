@@ -154,7 +154,10 @@
   .ch { display: flex; gap: 4px; min-width: 0; overflow: hidden; }
   .ch i { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; color: var(--c);
     background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 32%, transparent); }
-  .ch svg.i { width: 14px; height: 14px; }
+  .ch svg.i, .ch .mk { width: 14px; height: 14px; }
+  .mk { display: block; flex: none; width: 20px; height: 20px; background: currentColor;
+    -webkit-mask: var(--mk) center / contain no-repeat; mask: var(--mk) center / contain no-repeat; }
+  .row .ico .mk { width: 15px; height: 15px; }
 
   .skel { border-radius: var(--r); aspect-ratio: 16 / 18; background: linear-gradient(100deg, rgba(255, 255, 255, .03) 30%, rgba(255, 255, 255, .08) 50%, rgba(255, 255, 255, .03) 70%); background-size: 220% 100%; animation: shimmer 1.3s linear infinite; border: 1px solid var(--line); }
   @keyframes shimmer { to { background-position: -220% 0; } }
@@ -338,7 +341,11 @@
     nosite: '<path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10"/><circle cx="12" cy="12" r="10"/><path d="m4 4 16 16"/>',
     lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   };
-  const icon = (n, cls = "") => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+  // значки-картинки Егора (красятся в цвет, как обычные): Авито — четыре круга
+  const MASKS = { avito: "avito.png" };
+  const icon = (n, cls = "") => MASKS[n]
+    ? `<i class="mk ${cls}" style="--mk:url(${MASKS[n]})" aria-hidden="true"></i>`
+    : `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
 
   // ---------- утилиты ----------
   const $ = (s, r = document) => r.querySelector(s);
@@ -502,7 +509,7 @@
     const src = l.sources || {};
     if (l.whatsapp) out.push(["WhatsApp", "phone", "#3ddc84", `https://wa.me/${encodeURIComponent(l.whatsapp)}${msg ? "?text=" + encodeURIComponent(msg) : ""}`, true]);
     if (l.telegram) out.push(["Telegram", "send", "#4cb8f5", `https://t.me/${encodeURIComponent(String(l.telegram).replace(/^@/, ""))}`, true]);
-    if (l.avito_url) out.push(["Авито", "bag", "#2fb5ff", l.avito_url, true]);
+    if (l.avito_url) out.push(["Авито", "avito", "#f4f4f5", l.avito_url, true]);
     if (l.instagram_url) out.push(["Instagram", "camera", "#ff5c93", l.instagram_url, true]);
     if (l.vk_url) out.push(["ВКонтакте", "chat", "#5b8cff", l.vk_url, true]);
     if (src["2gis"]) out.push(["2ГИС", "map", "#5fd068", src["2gis"], false]);
