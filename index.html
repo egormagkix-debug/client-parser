@@ -337,6 +337,11 @@
   // ---------- утилиты ----------
   const $ = (s, r = document) => r.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  // текст всегда с заглавной буквы: «перетяжка» → «Перетяжка» (первая буква, даже после кавычки)
+  const cap = (v) => String(v ?? "").replace(/\p{L}/u, (c) => c.toLocaleUpperCase("ru"));
+  // и без висящего предлога в конце: «Перетяжка салона автомобиля в» → «Перетяжка салона автомобиля»
+  const trimTail = (v) => String(v ?? "").replace(/(\s+(в|во|на|и|для|с|со|по|от|из|к|у|о))+\s*$/iu, "").trim();
+  const tidy = (l) => ({ ...l, name: cap(trimTail(l.name)), city: cap(l.city) });
   const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? b : c; };
   const short = (n) => n >= 10000 ? Math.round(n / 1000) + "K" : n >= 1000 ? (n / 1000).toFixed(1).replace(".", ",").replace(",0", "") + "K" : String(n);
   function initials(name) {
@@ -356,7 +361,7 @@
   // вид услуг коротко: «Тонировка стёкол авто в Екатеринбурге» → «Тонировка стёкол авто»
   function service(l) {
     const c = (l.categories || []).find(Boolean); if (!c) return "";
-    return String(c).split(/\s+\/\s+|,|\s+в\s+[А-ЯЁ]/)[0].trim();
+    return cap(String(c).split(/\s+\/\s+|,|\s+в\s+[А-ЯЁ]/)[0].trim());
   }
   // пилюли — только факты, которые парсер видел
   function siteChip(l) {
@@ -646,7 +651,7 @@
     $("#app").innerHTML = `<div class="group">Загружаю</div><div class="grid">${'<div class="skel"></div>'.repeat(6)}</div>`;
     try {
       const { leads } = await api({ action: "list" });
-      state.leads = leads || [];
+      state.leads = (leads || []).map(tidy);
       if (state.openId && byId(state.openId)) renderDetail(byId(state.openId)); else renderList();
     } catch (e) {
       if (e.status === 401 && !inTelegram()) { localStorage.removeItem(LOGIN_KEY); return showLogin("Вход устарел — войди ещё раз"); }
