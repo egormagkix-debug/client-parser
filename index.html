@@ -155,6 +155,9 @@
   .ch i { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; color: var(--c);
     background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 32%, transparent); }
   .ch svg.i, .ch .mk { width: 14px; height: 14px; }
+  /* тонкая обводка квадратика светится цветом значка */
+  .ch i, .row .ico { border-color: color-mix(in srgb, var(--c) 55%, transparent);
+    box-shadow: 0 0 8px -1px color-mix(in srgb, var(--c) 55%, transparent), inset 0 0 6px -2px color-mix(in srgb, var(--c) 45%, transparent); }
   /* значки каналов чуть ярче и слегка светятся, строго по центру квадратика */
   .ch svg.i, .row .ico svg.i { display: block; margin: auto; filter: drop-shadow(0 0 3px currentColor) brightness(1.15); }
   .mk { display: block; flex: none; width: 20px; height: 20px; background: currentColor;
