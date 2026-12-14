@@ -44,7 +44,8 @@
     -webkit-font-smoothing: antialiased;
     padding-top: var(--safe-top);
     min-height: 100vh;
-    font-variant-numeric: tabular-nums;
+    /* цифры обычной ширины и чуть плотнее: табличные стояли слишком далеко друг от друга (просьба Егора 14.12) */
+    font-variant-numeric: proportional-nums;
   }
   button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
   button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px solid rgba(255, 255, 255, .8); outline-offset: 2px; }
@@ -93,7 +94,11 @@
   .tab { position: relative; min-height: 40px; border-radius: 10px; font-size: 13.5px; padding: 0 2px; font-weight: 600; color: var(--hint); display: flex; align-items: center; justify-content: center; gap: 6px; transition: background .2s var(--ease), color .2s var(--ease), box-shadow .2s var(--ease); }
   .tab:hover { color: var(--text-2); }
   .tab[aria-selected="true"] { color: var(--text); background: rgba(255, 255, 255, .11); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 0 0 1px rgba(255, 255, 255, .07), 0 4px 18px -6px rgba(255, 255, 255, .18); }
-  .tab b { font-weight: 500; font-size: 12px; color: var(--hint); }
+  .tab b { font-weight: 500; font-size: 12px; line-height: 1; color: var(--hint); letter-spacing: -.02em; }
+  .tab { line-height: 1; }
+  .num { letter-spacing: -.01em; }
+  .group .num { letter-spacing: 0; margin-left: -.04em; }
+  .score, .chip, .top h1 small { letter-spacing: -.02em; }
   .tab[aria-selected="true"] b { color: var(--text-2); }
 
   /* ---------- список ---------- */
@@ -456,7 +461,7 @@
       if (g !== group) {
         if (group !== null) html += "</div>";
         const n = items.filter((x) => dayLabel(x.created_at) === g).length;
-        html += `<div class="group">${esc(g)} · ${n}</div><div class="grid">`;
+        html += `<div class="group"><span>${esc(g)} · <span class="num">${n}</span></span></div><div class="grid">`;
         group = g;
       }
       const svc = service(l);
