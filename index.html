@@ -137,6 +137,10 @@
     color: var(--c, var(--text-2)); background: color-mix(in srgb, var(--c, #fff) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c, #fff) 30%, transparent);
     box-shadow: 0 0 14px -4px color-mix(in srgb, var(--c, #fff) 45%, transparent); }
   .chip svg.i { width: 11px; height: 11px; }
+  /* значок глобуса Егора: картинка-маска, красится в цвет пилюли */
+  .chip .globe { width: 12px; height: 12px; flex: none; background: currentColor;
+    -webkit-mask: url(globe.png) center / contain no-repeat; mask: url(globe.png) center / contain no-repeat; }
+  .detail .chip .globe { width: 14px; height: 14px; }
   .chip.plain { --c: #ffffff; color: var(--text-2); box-shadow: none; background: rgba(255, 255, 255, .05); border-color: var(--line); }
   .chip .star { color: var(--c-yellow); fill: var(--c-yellow); stroke: none; }
   .detail .chip { height: 26px; padding: 0 10px; font-size: 13px; }
@@ -366,15 +370,16 @@
     return cap(String(c).split(/\s+\/\s+|,|\s+в\s+[А-ЯЁ]/)[0].trim());
   }
   // пилюли — только факты, которые парсер видел
+  const GLOBE = '<i class="globe" aria-hidden="true"></i>';
   function siteChip(l) {
     const w = String(l.website || "");
-    if (!w) return `<span class="chip" style="--c:var(--c-red)">${icon("nosite")}Без сайта</span>`;
+    if (!w) return `<span class="chip" style="--c:var(--c-red)">${GLOBE}Без сайта</span>`;
     // соцсеть или страница-визитка вместо сайта (так пишет и сам парсер в «Почему подходит»)
     const social = /(vk\.(com|ru|link|cc)|instagram\.com|t\.me\/|ok\.ru|wa\.me|avito\.ru)/i.test(w);
     const card = /(taplink|linktr\.ee|2gis\.(biz|ru)|yandex\.ru\/maps|mssg\.me|tilda\.ws)/i.test(w);
     if (social || card || /вместо сайта соцсеть|шаблонная страница/i.test(l.reason || ""))
-      return `<span class="chip" style="--c:var(--c-orange)">${card && !social ? "Визитка вместо сайта" : "Соцсеть вместо сайта"}</span>`;
-    if ((l.site_problems || []).filter(Boolean).length) return `<span class="chip" style="--c:var(--c-yellow)">Слабый сайт</span>`;
+      return `<span class="chip" style="--c:var(--c-orange)">${GLOBE}${card && !social ? "Визитка вместо сайта" : "Соцсеть вместо сайта"}</span>`;
+    if ((l.site_problems || []).filter(Boolean).length) return `<span class="chip" style="--c:var(--c-yellow)">${GLOBE}Слабый сайт</span>`;
     return "";
   }
   function scoreChip(l, full) {
