@@ -150,6 +150,10 @@
   .score { display: inline-flex; align-items: center; gap: 3px; font-size: 12.5px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
   .score svg.i { width: 12px; height: 12px; }
   .score .star { color: var(--c-yellow); fill: var(--c-yellow); stroke: none; }
+  /* звезда рейтинга — контурная, как значки каналов (образец Егора), жёлтая */
+  .score .mk.star { width: 13px; height: 13px; }
+  .chip .mk.star { width: 12px; height: 12px; }
+  .detail .chip .mk.star { width: 14px; height: 14px; }
   .score em { font-style: normal; font-weight: 400; color: var(--hint); }
   .ch { display: flex; gap: 4px; min-width: 0; overflow: hidden; }
   .ch > i { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; color: var(--c);
@@ -347,7 +351,7 @@
     lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   };
   // значки-картинки Егора (красятся в цвет, как обычные): Авито — четыре круга
-  const MASKS = { whatsapp: "whatsapp.png", telegram: "telegram.png", vk: "vk.png" };
+  const MASKS = { whatsapp: "whatsapp.png", telegram: "telegram.png", vk: "vk.png", star: "star.png" };
   const icon = (n, cls = "") => MASKS[n]
     ? `<i class="mk ${cls}" style="--mk:url(${MASKS[n]})" aria-hidden="true"></i>`
     : `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
