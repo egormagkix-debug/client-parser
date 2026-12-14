@@ -90,10 +90,7 @@
   .top { position: sticky; top: 0; z-index: 5; padding: 14px 16px 12px; border-bottom: 1px solid transparent; transition: border-color .25s, background .25s; }
   .top.scrolled { border-bottom-color: var(--line); background: linear-gradient(180deg, rgba(5, 5, 6, .9) 0%, rgba(5, 5, 6, .7) 100%); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
   .top-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-  .top h1 { margin: 0; font-size: 28px; line-height: 1.1; font-weight: 700; letter-spacing: -.025em; display: flex; align-items: center; gap: 10px; }
-  /* логотип Егора (стеклянная лупа с клиентами) слева от названия */
-  .logo { width: 1.6em; height: 1.6em; flex: none; border-radius: .36em; object-fit: cover; box-shadow: 0 0 0 1px rgba(255, 255, 255, .1), 0 6px 18px -6px rgba(255, 255, 255, .25); }
-  .top h1 small { align-self: flex-end; margin-bottom: .18em; }
+  .top h1 { margin: 0; font-size: 28px; line-height: 1.1; font-weight: 700; letter-spacing: -.025em; display: flex; align-items: baseline; gap: 10px; }
   .top h1 small { font-size: 15px; font-weight: 400; color: var(--hint); letter-spacing: 0; }
   .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; border-radius: 14px; }
   .tab { position: relative; min-height: 40px; border-radius: 10px; font-size: 13.5px; padding: 0 2px; font-weight: 600; color: var(--hint); display: flex; align-items: center; justify-content: center; gap: 6px; transition: background .2s var(--ease), color .2s var(--ease), box-shadow .2s var(--ease); }
@@ -219,7 +216,7 @@
 
   /* вход в браузере */
   .login { max-width: 420px; margin: 14vh auto 0; padding: 36px 28px 28px; text-align: center; border-radius: 24px; }
-  .login .mark { width: 72px; height: 72px; margin: 0 auto 18px; border-radius: 20px; display: block; }
+  .login .mark { width: 56px; height: 56px; margin: 0 auto 18px; border-radius: 16px; display: grid; place-items: center; }
   .login .mark svg.i { width: 26px; height: 26px; }
   .login h1 { margin: 0 0 8px; font-size: 28px; font-weight: 700; letter-spacing: -.025em; }
   .login p { margin: 0 0 24px; color: var(--text-2); font-size: 15px; }
@@ -265,7 +262,7 @@
 <canvas id="water" aria-hidden="true"></canvas>
 <header class="top" id="top">
   <button class="banner glass tap" id="to-browser" hidden></button>
-  <div class="top-row"><h1><img class="logo" src="logo.png" alt="">Client Parser<small id="total"></small></h1></div>
+  <div class="top-row"><h1>Client Parser<small id="total"></small></h1></div>
   <div class="tabs glass" role="tablist" aria-label="Статус клиентов">
     <button class="tab" role="tab" data-tab="new" aria-selected="true">Новые<b data-count="new"></b></button>
     <button class="tab" role="tab" data-tab="written" aria-selected="false">Написал<b data-count="written"></b></button>
@@ -673,7 +670,7 @@
     $("#top").hidden = true;
     const app = $("#app"); app.className = "list";
     app.innerHTML = `<div class="login glass">
-        <img class="mark logo" src="logo.png" alt="">
+        <div class="mark glass">${icon("lock")}</div>
         <h1>Client Parser</h1>
         <p>${esc(note || "Войди через Telegram — откроется твой список клиентов")}</p>
         <div class="widget" id="widget"></div>
