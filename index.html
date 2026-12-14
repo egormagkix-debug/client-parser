@@ -368,12 +368,12 @@
   // пилюли — только факты, которые парсер видел
   function siteChip(l) {
     const w = String(l.website || "");
-    if (!w) return `<span class="chip" style="--c:var(--c-orange)">${icon("nosite")}Без сайта</span>`;
+    if (!w) return `<span class="chip" style="--c:var(--c-red)">${icon("nosite")}Без сайта</span>`;
     // соцсеть или страница-визитка вместо сайта (так пишет и сам парсер в «Почему подходит»)
     const social = /(vk\.(com|ru|link|cc)|instagram\.com|t\.me\/|ok\.ru|wa\.me|avito\.ru)/i.test(w);
     const card = /(taplink|linktr\.ee|2gis\.(biz|ru)|yandex\.ru\/maps|mssg\.me|tilda\.ws)/i.test(w);
     if (social || card || /вместо сайта соцсеть|шаблонная страница/i.test(l.reason || ""))
-      return `<span class="chip" style="--c:var(--c-violet)">${card && !social ? "Визитка вместо сайта" : "Соцсеть вместо сайта"}</span>`;
+      return `<span class="chip" style="--c:var(--c-orange)">${card && !social ? "Визитка вместо сайта" : "Соцсеть вместо сайта"}</span>`;
     if ((l.site_problems || []).filter(Boolean).length) return `<span class="chip" style="--c:var(--c-yellow)">Слабый сайт</span>`;
     return "";
   }
