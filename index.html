@@ -210,6 +210,7 @@
   @media (max-width: 1023px) {
     .detail { display: flex; flex-direction: column; }
     .d-left, .d-right { display: contents; }
+    .back { order: 0; align-self: flex-start; }
     .d-hero { order: 1; } .d-head { order: 2; } .d-note { order: 3; } .d-where { order: 4; } .d-why { order: 5; } .d-msg { order: 6; } .bar { order: 7; }
   }
   .msg { white-space: pre-wrap; padding: 16px; font-size: 15px; line-height: 1.55; color: var(--text); user-select: text; -webkit-user-select: text; }
@@ -272,6 +273,8 @@
     .card.tap:hover { transform: translateY(-3px); }
     .detail { max-width: 1240px; padding: 28px 40px 56px; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 40px; align-items: start; }
     .d-left { position: static; }
+    /* «Назад» над обеими колонками, чтобы название справа начиналось ровно по верху наброска */
+    .detail > .back { grid-column: 1 / -1; margin-bottom: -24px; justify-self: start; }
     .detail h2 { margin-top: 0; font-size: 34px; }
     .bar { position: static; padding: 0; margin-top: 28px; border: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
     .toast { bottom: 32px; }
@@ -552,8 +555,9 @@
     // Порядок (просьба Егора 14.12): под наброском — «Что написать» с прикреплённой кнопкой «Скопировать»;
     // справа — название, «Где написать», сразу после него «Почему подходит». На телефоне всё в одну колонку.
     app.innerHTML = `
+      ${back}
       <div class="d-left">
-      <div class="d-hero">${back}
+      <div class="d-hero">
       <div class="hero glass">${picture(l, true)}</div>
       ${l.hero_url ? `<div class="hero-actions">
         <button class="btn glass tap" id="save">${icon("download")}Сохранить</button>
@@ -780,8 +784,8 @@
     document.addEventListener("pointermove", (e) => {
       if (e.pointerType !== "mouse") return;
       if (!W.glow) W.glow = { x: e.clientX, y: e.clientY, tx: e.clientX, ty: e.clientY, a: 0, on: true };
-      // над карточкой фонарь фона гаснет (свет есть только внутри карточки), вышел — снова горит
-      W.glow.tx = e.clientX; W.glow.ty = e.clientY; W.glow.on = !(e.target.closest && e.target.closest(".card"));
+      // над карточкой, плашкой или кнопкой фонарь фона гаснет, вышел — снова горит
+      W.glow.tx = e.clientX; W.glow.ty = e.clientY; W.glow.on = !(e.target.closest && e.target.closest(".card, .glass, .btn, .row, .tab, .back"));
       kick();
     }, { passive: true });
     document.documentElement.addEventListener("mouseleave", () => { if (W.glow) { W.glow.on = false; kick(); } });
