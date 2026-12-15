@@ -632,13 +632,41 @@
     }
   }
 
-  function saveImage(l) {
-    const name = (l.name || "nabrosok").replace(/[^\p{L}\p{N}]+/gu, "_").slice(0, 40) + ".png";
+  async function saveImage(l) {
+    const name = (l.name || "nabrosok").replace(/[^\p{L}\p{N}]+/gu, "_").slice(0, 40) + ".jpg";
     if (can("8.0") && tg.downloadFile) {
       try { tg.downloadFile({ url: l.hero_url, file_name: name }); return; } catch (_) {}
     }
-    openUrl(l.hero_url);
-    toast("Зажми картинку и выбери «Сохранить»");
+    // Браузер: сразу окно «Сохранить как», без перехода на другую страницу.
+    // Окно открываем до загрузки картинки: браузер разрешает его только сразу после нажатия.
+    const image = fetch(l.hero_url).then((r) => { if (!r.ok) throw new Error("http"); return r.blob(); });
+    image.catch(() => {});
+    let file = null;
+    if (window.showSaveFilePicker) {
+      try {
+        file = await window.showSaveFilePicker({
+          suggestedName: name, types: [{ description: "Картинка", accept: { "image/jpeg": [".jpg"] } }],
+        });
+      } catch (e) {
+        if (e.name === "AbortError") return; // нажал «Отмена»
+      }
+    }
+    try {
+      const blob = await image;
+      if (file) {
+        const out = await file.createWritable();
+        await out.write(blob);
+        await out.close();
+      } else { // окна выбора в этом браузере нет — обычное скачивание
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob); a.download = name;
+        document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      }
+      toast(file ? "Картинка сохранена" : "Картинка скачивается");
+    } catch (_) {
+      toast("Не получилось сохранить — обнови страницу и попробуй ещё раз");
+    }
   }
 
   async function setStatus(l, status) {
