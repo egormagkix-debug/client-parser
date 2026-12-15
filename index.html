@@ -133,7 +133,8 @@
   /* полоска между наброском и текстом — как окантовка карточки: белеет при наведении, свет идёт за мышкой */
   .card .body { border-top: 1px solid rgba(255, 255, 255, .10); transition: border-color .25s var(--ease); }
   .card .body::after { content: ""; position: absolute; top: -1px; left: 0; right: 0; height: 1px; pointer-events: none; opacity: 0; transition: opacity .3s var(--ease);
-    background: radial-gradient(240px circle at var(--bx, 50%) var(--by, 0%), #fff, rgba(255, 255, 255, .28) 40%, rgba(255, 255, 255, .06) 75%); }
+    /* свет зависит только от положения мышки по горизонтали: иначе полоска загоралась позже окантовки, когда мышка ещё далеко */
+    background: radial-gradient(240px circle at var(--bx, 50%) 0, #fff, rgba(255, 255, 255, .28) 40%, rgba(255, 255, 255, .06) 75%); }
   .card.lit .body::after { opacity: 1; }
   @media (hover: hover) { .card:hover .body { border-top-color: rgba(255, 255, 255, .34); } }
   /* карточка под мышкой: вся окантовка заметно белее остальных */
