@@ -246,6 +246,8 @@
     background: rgba(30, 30, 33, .72); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border: 1px solid var(--line-2); box-shadow: 0 12px 40px -10px rgba(0, 0, 0, .8);
     transition: opacity .25s var(--ease), transform .25s var(--ease); max-width: calc(100% - 32px); text-align: center; }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.act { pointer-events: auto; padding-block: 0; white-space: nowrap; }
+  .toast a { display: inline-flex; align-items: center; min-height: 44px; margin-left: 8px; color: #fff; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
   /* вход в браузере */
   .login { max-width: 420px; margin: 14vh auto 0; padding: 36px 28px 28px; text-align: center; border-radius: 24px; }
@@ -328,8 +330,23 @@
   const DESKTOP = ["tdesktop", "macos", "weba", "webk", "web", "unigram"];
   const can = (v) => !!(tg && tg.isVersionAtLeast && tg.isVersionAtLeast(v));
   const haptic = (kind) => { try { if (can("6.1")) kind === "ok" ? tg.HapticFeedback.notificationOccurred("success") : tg.HapticFeedback.impactOccurred("light"); } catch (_) {} };
+  // Ссылка, которая открывает сразу приложение, без промежуточной страницы t.me или wa.me
+  function appLink(url) {
+    const u = new URL(url), q = u.searchParams.get("text"), path = decodeURIComponent(u.pathname.slice(1));
+    const text = q ? "&text=" + encodeURIComponent(q) : "";
+    if (u.hostname === "wa.me") return `whatsapp://send?phone=${path}${text}`;
+    if (u.hostname !== "t.me") return "";
+    if (path.startsWith("+")) return `tg://resolve?phone=${path.slice(1)}${text}`;
+    if (path.startsWith("m/")) return `tg://message?slug=${path.slice(2)}`;
+    return `tg://resolve?domain=${path}${text}`;
+  }
   function openUrl(url) {
     if (!url) return;
+    const app = !inTelegram() && /^https:\/\/(t|wa)\.me\//i.test(url) && appLink(url);
+    if (app) {
+      location.href = app; // страница остаётся на месте, открывается приложение
+      return toast("Не открылось?", { label: "Открыть в браузере", url });
+    }
     if (!inTelegram()) return void window.open(url, "_blank", "noopener");
     if (/^https?:\/\/t\.me\//i.test(url) && tg.openTelegramLink) return tg.openTelegramLink(url);
     if (tg.openLink) return tg.openLink(url);
@@ -445,9 +462,14 @@
     return d.toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
   }
   let toastTimer;
-  function toast(text) {
-    const t = $("#toast"); t.textContent = text; t.classList.add("show");
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+  function toast(text, link) {
+    const t = $("#toast"); t.textContent = text; t.classList.add("show"); t.classList.toggle("act", !!link);
+    if (link) {
+      const a = document.createElement("a");
+      a.href = link.url; a.target = "_blank"; a.rel = "noopener"; a.textContent = link.label;
+      t.append(" ", a);
+    }
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show", "act"), link ? 8000 : 2200);
   }
 
   // ---------- сервер ----------
