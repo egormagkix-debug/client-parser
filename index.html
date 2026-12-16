@@ -539,16 +539,25 @@
     app.innerHTML = html + "</div>";
   }
 
+  // Номер Telegram открывает только с плюсом: t.me/+7937…; без него уводит на telegram.org.
+  // Текст сообщения сразу подставляется в поле ввода, отправляет его Егор сам.
+  function tgLink(handle, msg) {
+    let h = String(handle).replace(/^@/, "");
+    if (/^\d{11}$/.test(h)) h = "+" + h;
+    return "https://t.me/" + h + (msg && !h.startsWith("m/") ? "?text=" + encodeURIComponent(msg) : "");
+  }
+
   // [название, иконка, цвет, ссылка, канал для сообщения]
   function contacts(l) {
     const msg = l.message || "";
     const out = [];
     const src = l.sources || {};
     if (l.whatsapp) out.push(["WhatsApp", "whatsapp", "#3ddc84", `https://wa.me/${encodeURIComponent(l.whatsapp)}${msg ? "?text=" + encodeURIComponent(msg) : ""}`, true]);
-    if (l.telegram) out.push(["Telegram", "telegram", "#4cb8f5", `https://t.me/${encodeURIComponent(String(l.telegram).replace(/^@/, ""))}`, true]);
+    if (l.telegram) out.push(["Telegram", "telegram", "#4cb8f5", tgLink(l.telegram, msg), true]);
     if (l.avito_url) out.push(["Авито", "avito", "#f4f4f5", l.avito_url, true]);
     if (l.instagram_url) out.push(["Instagram", "camera", "#ff5c93", l.instagram_url, true]);
     if (l.vk_url) out.push(["ВКонтакте", "vk", "#4a7dff", l.vk_url, true]);
+    if (l.telegram_channel) out.push(["Telegram-канал (только посмотреть)", "telegram", "#4cb8f5", tgLink(l.telegram_channel), false]);
     if (src["2gis"]) out.push(["2ГИС", "map", "#5fd068", src["2gis"], false]);
     if (src.yandex) out.push(["Яндекс Карты", "map", "#ff4545", src.yandex, false]);
     return out;
