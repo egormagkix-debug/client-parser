@@ -421,13 +421,18 @@
     if ((l.site_problems || []).filter(Boolean).length) return `<span class="chip" style="--c:var(--c-yellow)">${GLOBE}Слабый сайт</span>`;
     return "";
   }
+  // Яндекс считает отдельно оценки (звёзды) и отзывы с текстом
+  function counts(l) {
+    return [l.ratings && `${l.ratings} ${plural(l.ratings, "оценка", "оценки", "оценок")}`,
+      l.reviews && `${l.reviews} ${plural(l.reviews, "отзыв", "отзыва", "отзывов")}`].filter(Boolean).join(" · ");
+  }
   function scoreChip(l, full) {
-    if (l.rating) return `<span class="chip plain">${icon("star", "star")}${esc(String(l.rating).replace(".", ","))}${l.reviews ? `<span style="color:var(--hint);font-weight:500">· ${esc(full ? `${l.reviews} ${plural(l.reviews, "отзыв", "отзыва", "отзывов")}` : l.reviews)}</span>` : ""}</span>`;
+    if (l.rating) return `<span class="chip plain">${icon("star", "star")}${esc(String(l.rating).replace(".", ","))}${l.ratings || l.reviews ? `<span style="color:var(--hint);font-weight:500">· ${esc(full ? counts(l) : l.ratings || l.reviews)}</span>` : ""}</span>`;
     if (l.followers) return `<span class="chip plain">${icon("users")}${esc(full ? `${l.followers} ${plural(l.followers, "подписчик", "подписчика", "подписчиков")}` : short(l.followers))}</span>`;
     return "";
   }
   function scoreLine(l) {
-    if (l.rating) return `<span class="score">${icon("star", "star")}${esc(String(l.rating).replace(".", ","))}${l.reviews ? `<em>· ${esc(l.reviews)}</em>` : ""}</span>`;
+    if (l.rating) return `<span class="score">${icon("star", "star")}${esc(String(l.rating).replace(".", ","))}${l.ratings || l.reviews ? `<em>· ${esc(l.ratings || l.reviews)}</em>` : ""}</span>`;
     if (l.followers) return `<span class="score">${icon("users")}${esc(short(l.followers))}</span>`;
     return "";
   }
