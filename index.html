@@ -912,7 +912,7 @@
     ctx.clearRect(0, 0, W.w, W.h);
     // мягкий свет под курсором
     if (W.glow) {
-      const g = W.glow; g.x += (g.tx - g.x) * .14; g.y += (g.ty - g.y) * .14; g.a += ((g.on ? 1 : 0) - g.a) * .08;
+      const g = W.glow; g.x = g.tx; g.y = g.ty; // свет стоит ровно под мышкой, без отставания (Егор 19.12) g.a += ((g.on ? 1 : 0) - g.a) * .08;
       if (g.a > .01) {
         // круг света (Егор 19.12): у мышки ярче, к краю плавно гаснет, за кругом света нет
         const R = 240, rg = ctx.createRadialGradient(g.x, g.y, 0, g.x, g.y, R);
