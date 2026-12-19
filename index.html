@@ -342,6 +342,12 @@
   }
   function openUrl(url) {
     if (!url) return;
+    if (url.startsWith("tel:")) { // звонок: номер ещё и копируем — в Telegram на iPhone звонок из мини-аппа иногда не открывается
+      const num = url.slice(4);
+      try { navigator.clipboard.writeText(num); } catch (_) {}
+      location.href = url;
+      return toast(`Номер скопирован: ${prettyPhone(num)}`);
+    }
     const app = !inTelegram() && /^https:\/\/(t|wa)\.me\//i.test(url) && appLink(url);
     if (app) {
       location.href = app; // страница остаётся на месте, открывается приложение
@@ -547,7 +553,7 @@
         group = g;
       }
       const svc = service(l);
-      const chans = contacts(l).slice(0, 4).map(([label, ic, color]) => `<i style="--c:${color}" title="${esc(label)}">${icon(ic)}</i>`).join("");
+      const chans = contacts(l).slice(0, 5).map(([label, ic, color]) => `<i style="--c:${color}" title="${esc(label)}">${icon(ic)}</i>`).join("");
       html += `<button class="card glass tap" style="--i:${Math.min(i++, 12)}" data-id="${esc(l.id)}" aria-label="${esc(l.name)}, ${esc(l.city)}">
         <div class="thumb">${picture(l, false)}</div>
         <div class="body">
@@ -570,10 +576,21 @@
   }
 
   // [название, иконка, цвет, ссылка, канал для сообщения]
+  // первый номер клиента в виде +79991234567
+  function phoneOf(l) {
+    const raw = String((l.phones || [])[0] || l.whatsapp || "");
+    let d = raw.replace(/\D/g, "");
+    if (d.length === 11 && d[0] === "8") d = "7" + d.slice(1);
+    if (d.length === 10) d = "7" + d;
+    return d.length >= 11 ? "+" + d : "";
+  }
+  const prettyPhone = (p) => /^\+7\d{10}$/.test(p) ? `+7 ${p.slice(2, 5)} ${p.slice(5, 8)}-${p.slice(8, 10)}-${p.slice(10)}` : p;
   function contacts(l) {
     const msg = l.message || "";
     const out = [];
     const src = l.sources || {};
+    const tel = phoneOf(l); // звонок — первым (Егор 20.12)
+    if (tel) out.push([`Позвонить · ${prettyPhone(tel)}`, "phone", "#e4e4e7", "tel:" + tel, true]);
     if (l.whatsapp) out.push(["WhatsApp", "whatsapp", "#3ddc84", `https://wa.me/${encodeURIComponent(l.whatsapp)}${msg ? "?text=" + encodeURIComponent(msg) : ""}`, true]);
     if (l.telegram) out.push(["Telegram", "telegram", "#4cb8f5", tgLink(l.telegram, msg), true]);
     if (l.avito_url) out.push(["Авито", "avito", "#f4f4f5", l.avito_url, true]);
