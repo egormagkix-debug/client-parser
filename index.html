@@ -219,7 +219,7 @@
     .detail { display: flex; flex-direction: column; }
     .d-left, .d-right { display: contents; }
     .back { order: 0; align-self: flex-start; }
-    .d-hero { order: 1; } .d-head { order: 2; } .d-note { order: 3; } .d-chat { order: 3; } .d-where { order: 4; } .d-why { order: 5; } .d-msg { order: 6; } .bar { order: 7; }
+    .d-hero { order: 1; } .d-head { order: 2; } .d-note { order: 3; } .d-where { order: 4; } .d-why { order: 5; } .d-msg { order: 6; } .bar { order: 7; }
   }
   .msg { white-space: pre-wrap; padding: 16px; font-size: 15px; line-height: 1.55; color: var(--text); user-select: text; -webkit-user-select: text; }
   .btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 16px; border-radius: 14px; font-size: 15px; font-weight: 600; color: var(--text); }
@@ -235,8 +235,6 @@
   .note { display: block; width: 100%; min-height: 92px; padding: 14px 16px; border: 0; resize: vertical; background: transparent; color: var(--text);
     font: inherit; font-size: 15px; line-height: 1.5; outline: none; }
   .note::placeholder { color: var(--hint); }
-  .note.chat { min-height: 140px; }
-  .ai-hint { margin: 8px 4px 0; font-size: 13px; line-height: 1.45; color: var(--hint); }
   .note-state { margin: 8px 4px 0; font-size: 12.5px; color: var(--hint); min-height: 18px; }
   .bar .more { grid-column: 1 / -1; justify-content: center; min-height: 40px; font-size: 14px; color: var(--hint); }
   .bar .more:hover { color: var(--text); }
@@ -627,12 +625,6 @@
         <div class="box glass"><textarea class="note" id="note" maxlength="2000" placeholder="Что ответил, о чём договорились, когда напомнить…">${esc(l.note || "")}</textarea></div>
         <div class="note-state" id="note-state" aria-live="polite"></div>
       </section>` : ""}
-      ${["replied", "deal"].includes(l.status) ? `<section class="section d-chat"><h3>Переписка с клиентом</h3>
-        <div class="box glass msgbox"><textarea class="note chat" id="chat" maxlength="8000" aria-label="Переписка с клиентом" placeholder="Вставьте, что ответил клиент. Можно по порядку: «Клиент: …», «Я: …»">${esc(l.chat || "")}</textarea>
-        <button class="btn solid attached" id="ask-ai">${icon("copy")}Скопировать запрос для ИИ</button></div>
-        <div class="note-state" id="chat-state" aria-live="polite"></div>
-        <p class="ai-hint">Вставьте запрос в Claude или ChatGPT. Если есть скрин переписки, прикрепите его туда же.</p>
-      </section>` : ""}
       <section class="section d-where"><h3>Где написать</h3>
         <div class="box glass">${rows || `<p>Контактов для сообщения нет</p>`}</div>
       </section>
@@ -653,13 +645,11 @@
     const zoom = $("#zoom"); if (zoom) zoom.addEventListener("click", () => openUrl(l.hero_url));
     app.querySelectorAll("[data-status]").forEach((b) => b.addEventListener("click", () => setStatus(l, b.dataset.status)));
     const note = $("#note"); if (note) bindNote(l, note);
-    const chat = $("#chat"); if (chat) bindNote(l, chat, "chat", $("#chat-state"));
-    const ask = $("#ask-ai"); if (ask) ask.addEventListener("click", () => copyText(aiPrompt(l, chat ? chat.value : l.chat), ask, "Скопировать запрос для ИИ"));
     window.scrollTo(0, 0);
   }
 
   // ---------- действия ----------
-  async function copyText(text, btn, label = "Скопировать текст") {
+  async function copyText(text, btn) {
     let ok = false;
     try { await navigator.clipboard.writeText(text); ok = true; } catch (_) {
       const ta = document.createElement("textarea"); ta.value = text; ta.setAttribute("readonly", "");
@@ -671,7 +661,7 @@
     if (ok) {
       haptic("ok");
       btn.innerHTML = `${icon("check")}Скопировано`;
-      setTimeout(() => { btn.innerHTML = `${icon("copy")}${label}`; }, 2000);
+      setTimeout(() => { btn.innerHTML = `${icon("copy")}Скопировать текст`; }, 2000);
     } else {
       toast("Не получилось скопировать — выдели текст пальцем");
     }
@@ -725,68 +715,19 @@
   }
 
   // заметка сохраняется сама: через секунду после ввода и при выходе из поля
-  function bindNote(l, el, field = "note", state = $("#note-state")) {
-    let timer = 0, saved = l[field] || "";
+  function bindNote(l, el) {
+    const state = $("#note-state");
+    let timer = 0, saved = l.note || "";
     const save = async () => {
       clearTimeout(timer);
       const text = el.value;
       if (text === saved) return;
       state.textContent = "Сохраняю…";
-      try { await api({ action: field, id: l.id, [field]: text }); saved = text; l[field] = text; state.textContent = "Сохранено"; }
+      try { await api({ action: "note", id: l.id, note: text }); saved = text; l.note = text; state.textContent = "Сохранено"; }
       catch (_) { state.textContent = "Не сохранилось — нет связи"; }
     };
     el.addEventListener("input", () => { clearTimeout(timer); state.textContent = ""; timer = setTimeout(save, 1000); });
     el.addEventListener("blur", save);
-  }
-
-  // ---------- запрос для ИИ (Егор 19.12) ----------
-  // ИИ в приложение не встроен (0 ₽): кнопка копирует всё про клиента и правила продаж, Егор вставляет в Claude или ChatGPT.
-  function aiPrompt(l, chat) {
-    const problems = (l.site_problems || []).filter(Boolean);
-    const site = !l.website ? "сайта нет" : siteChip(l).includes("вместо сайта") ? `вместо сайта соцсеть или страница-визитка (${l.website})` : `сайт ${l.website}`;
-    const facts = [
-      `Компания: ${l.name || "—"}, ${l.city || "город не указан"}${service(l) ? ", " + service(l) : ""}`,
-      l.rating ? `Рейтинг на картах: ${l.rating}${counts(l) ? ", " + counts(l) : ""}` : "",
-      l.followers ? `Подписчиков: ${l.followers}` : "",
-      (l.services || []).length ? `Услуги: ${l.services.join(", ")}` : "",
-      l.top_price ? `Самая дорогая услуга, которую видно: ${l.top_price} ₽` : "",
-      `Сайт: ${site}`,
-      problems.length ? `Что видно на их сайте: ${problems.join("; ")}` : "",
-      `Статус: ${(STATUS[l.status] || {}).label || l.status}`,
-      l.note ? `Мои заметки: ${l.note}` : "",
-    ].filter(Boolean).join("\n");
-    return `Ты мой наставник по продажам. Помоги закрыть этого клиента на сайт.
-
-ОБО МНЕ
-Меня зовут Егор, делаю сайты для автобизнеса (детейлинг, плёнка, ателье, шумоизоляция).
-Цены: сайт без онлайн-записи 15–20 тыс. ₽, с онлайн-записью 30–40 тыс. ₽. Срок — около недели.
-Я уже нарисовал для них набросок главного экрана и отправил его.
-
-КЛИЕНТ (только факты, которые я видел)
-${facts}
-
-МОЁ ПЕРВОЕ СООБЩЕНИЕ
-${l.message || "—"}
-
-ПЕРЕПИСКА
-${(chat || "").trim() || "Клиент ответил — скрин прикрепляю."}
-
-ЧТО ОТ ТЕБЯ НУЖНО
-1. Коротко: что клиент на самом деле имеет в виду, где он сейчас (интерес, сомнение, возражение, отказ) и какая у него, скорее всего, боль.
-2. Два варианта моего следующего сообщения — готовый текст для мессенджера: 2–4 коротких предложения, на «вы», живым языком, без канцелярита и восклицаний.
-3. В конце каждого варианта — один простой следующий шаг: вопрос или предложение созвониться на 10 минут.
-4. Если клиент возражает («дорого», «нам и так хватает клиентов», «есть Инстаграм», «подумаем», «скиньте цену») — разбери возражение и ответь на него.
-
-КАК ПРОДАВАТЬ
-- Сначала вопросы, потом предложение (SPIN): как сейчас приходят клиенты, сколько заявок теряется ночью и в выходные, что видит человек, который выбирает студию и сравнивает 3–4 места, кому достаётся клиент без сайта.
-- Говори о его деньгах и клиентах, а не о сайте: заявка в любое время, доверие к цене от 30–100 тыс. за плёнку или керамику, меньше зависимости от карт и Авито.
-- Цену называй, когда он спросит или когда ясна польза. Сначала дорогой вариант (с онлайн-записью), потом без неё.
-- Отказ — вежливо, без давления, оставь дверь открытой.
-
-ЗАПРЕТЫ
-- Не придумывай факты о клиенте, моих прошлых работах, кейсах, цифрах и гарантиях. Про портфолио и примеры работ расскажу сам, если клиент спросит.
-- Без ложной срочности и фальшивых скидок («только сегодня»), без обещаний «выведу в топ Яндекса».
-- Если для ответа не хватает информации — спроси меня.`;
   }
 
   // ---------- навигация ----------
