@@ -614,7 +614,7 @@
       </button>`).join("");
     const problems = (l.site_problems || []).filter(Boolean);
     const st = STATUS[l.status];
-    const statusNote = st && l.status !== "new" ? `<div class="status-note glass" style="--c:${st.color}">${icon(st.icon)}<span><b>${st.label}</b>${l.status_at ? " · " + esc(ago(l.status_at)) : ""}</span></div>` : "";
+    const statusNote = st && l.status !== "new" ? `<div class="status-note glass" style="--c:${st.color}"><span><b>${st.label}</b>${l.status_at ? " · " + esc(ago(l.status_at)) : ""}</span></div>` : "";
     const back = inTelegram() && can("6.1") ? "" : `<button class="back" id="back">${icon("chev")}Назад</button>`;
     const svc = service(l);
     const chips = siteChip(l) + scoreChip(l, true);
