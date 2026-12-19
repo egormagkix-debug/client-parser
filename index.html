@@ -235,6 +235,8 @@
   .note { display: block; width: 100%; min-height: 92px; padding: 14px 16px; border: 0; resize: vertical; background: transparent; color: var(--text);
     font: inherit; font-size: 15px; line-height: 1.5; outline: none; }
   .note::placeholder { color: var(--hint); }
+  .hint-line { margin: 0 4px 10px; font-size: 13.5px; line-height: 1.45; color: var(--text-2); }
+  .btn.followed { width: 100%; margin-top: 10px; }
   .note-state { margin: 8px 4px 0; font-size: 12.5px; color: var(--hint); min-height: 18px; }
   .bar .more { grid-column: 1 / -1; justify-content: center; min-height: 40px; font-size: 14px; color: var(--hint); }
   .bar .more:hover { color: var(--text); }
@@ -509,10 +511,22 @@
     const date = d.toLocaleDateString("ru-RU", { day: "numeric", month: "short" }).replace(".", "");
     return days <= 0 ? "сегодня" : days === 1 ? "вчера" : `${date}, ${days} ${plural(days, "день", "дня", "дней")} назад`;
   }
+  const daysSince = (iso) => Math.floor((Date.now() - new Date(iso).getTime()) / 864e5);
+  // «Написал», 3+ дня без ответа и напоминание ещё не отправлено — даём готовый текст (Егор 19.12).
+  // Отправляет его Егор сам; одно напоминание на клиента — дальше не надоедаем.
+  const needsFollowup = (l) => l.status === "written" && !!l.status_at && daysSince(l.status_at) >= 3 && !l.followup_at;
+  function followupText(l) {
+    const when = daysSince(l.status_at) <= 7 ? "на днях" : "недавно";
+    const name = l.name ? ` для «${l.name}»` : "";
+    return `Здравствуйте! Это Егор, ${when} присылал набросок сайта${name}. Успели посмотреть?\n\n`
+      + `Интересно ваше мнение: что понравилось, что нет — поправлю под вас.\n\n`
+      + `Если неактуально — просто напишите, больше не побеспокою.`;
+  }
+  const outText = (l) => needsFollowup(l) ? followupText(l) : (l.message || "");
   function statusChip(l) {
     if (l.status === "written" && l.status_at) {
-      const days = Math.floor((Date.now() - new Date(l.status_at).getTime()) / 864e5);
-      return days >= 3 ? `<span class="chip" style="--c:var(--c-yellow)">Напомнить · ${days} дн.</span>` : "";
+      if (needsFollowup(l)) return `<span class="chip" style="--c:var(--c-yellow)">Напомнить · ${daysSince(l.status_at)} дн.</span>`;
+      return l.followup_at ? `<span class="chip" style="--c:var(--hint)">Напомнил</span>` : "";
     }
     if (["replied", "deal", "refused"].includes(l.status)) { const s = STATUS[l.status]; return `<span class="chip" style="--c:${s.color}">${s.label}</span>`; }
     return "";
@@ -589,7 +603,7 @@
   }
   const prettyPhone = (p) => /^\+7\d{10}$/.test(p) ? `+7 ${p.slice(2, 5)} ${p.slice(5, 8)}-${p.slice(8, 10)}-${p.slice(10)}` : p;
   function contacts(l) {
-    const msg = l.message || "";
+    const msg = outText(l);
     const out = [];
     const src = l.sources || {};
     const tel = phoneOf(l); // звонок — первым (Егор 20.12)
@@ -618,6 +632,7 @@
     const back = inTelegram() && can("6.1") ? "" : `<button class="back" id="back">${icon("chev")}Назад</button>`;
     const svc = service(l);
     const chips = siteChip(l) + scoreChip(l, true);
+    const follow = needsFollowup(l), text = outText(l);
     // Порядок (просьба Егора 14.12): под наброском — «Что написать» с прикреплённой кнопкой «Скопировать»;
     // справа — название, «Где написать», сразу после него «Почему подходит». На телефоне всё в одну колонку.
     app.innerHTML = `
@@ -630,9 +645,11 @@
         <button class="btn glass tap" id="zoom">${icon("expand")}Открыть</button>
       </div>` : ""}
       </div>
-      <section class="section d-msg"><h3>Что написать</h3>
-        <div class="box glass msgbox"><div class="msg" id="msg">${l.message ? esc(l.message) : "Текст ещё не готов"}</div>
-        ${l.message ? `<button class="btn solid attached" id="copy">${icon("copy")}Скопировать текст</button>` : ""}</div>
+      <section class="section d-msg"><h3>${follow ? "Напоминание клиенту" : "Что написать"}</h3>
+        ${follow ? `<p class="hint-line">Не ответили ${daysSince(l.status_at)} ${plural(daysSince(l.status_at), "день", "дня", "дней")}. Скопируйте и отправьте сами — один раз.</p>` : ""}
+        <div class="box glass msgbox"><div class="msg" id="msg">${text ? esc(text) : "Текст ещё не готов"}</div>
+        ${text ? `<button class="btn solid attached" id="copy">${icon("copy")}Скопировать текст</button>` : ""}</div>
+        ${follow ? `<button class="btn glass tap followed" id="followed">${icon("check")}Отправил напоминание</button>` : ""}
       </section>
       </div><div class="d-right">
       <div class="d-head">
@@ -660,7 +677,8 @@
     const links = contacts(l);
     app.querySelectorAll("[data-link]").forEach((b) => b.addEventListener("click", () => { haptic(); openUrl(links[+b.dataset.link][3]); }));
     const site = $("#site"); if (site) site.addEventListener("click", () => openUrl(/^https?:/i.test(l.website) ? l.website : "https://" + l.website));
-    const copy = $("#copy"); if (copy) copy.addEventListener("click", () => copyText(l.message, copy));
+    const copy = $("#copy"); if (copy) copy.addEventListener("click", () => copyText(text, copy));
+    const followed = $("#followed"); if (followed) followed.addEventListener("click", () => markFollowup(l));
     const save = $("#save"); if (save) save.addEventListener("click", () => saveImage(l));
     const zoom = $("#zoom"); if (zoom) zoom.addEventListener("click", () => openUrl(l.hero_url));
     app.querySelectorAll("[data-status]").forEach((b) => b.addEventListener("click", () => setStatus(l, b.dataset.status)));
@@ -726,12 +744,22 @@
 
   async function setStatus(l, status) {
     const prev = l.status, prevAt = l.status_at;
-    l.status = status; l.status_at = new Date().toISOString();
+    const prevFollow = l.followup_at;
+    l.status = status; l.status_at = new Date().toISOString(); l.followup_at = null;
     haptic(["written", "replied", "deal"].includes(status) ? "ok" : "");
     goList();
     toast(STATUS[status].toast);
     try { await api({ action: "status", id: l.id, status }); }
-    catch (e) { l.status = prev; l.status_at = prevAt; renderList(); toast("Не сохранилось — нет связи. Попробуй ещё раз"); }
+    catch (e) { l.status = prev; l.status_at = prevAt; l.followup_at = prevFollow; renderList(); toast("Не сохранилось — нет связи. Попробуй ещё раз"); }
+  }
+
+  async function markFollowup(l) {
+    l.followup_at = new Date().toISOString();
+    haptic("ok");
+    goList();
+    toast("Отмечено: напомнил. Больше напоминать не буду");
+    try { await api({ action: "followup", id: l.id }); }
+    catch (e) { l.followup_at = null; renderList(); toast("Не сохранилось — нет связи. Попробуй ещё раз"); }
   }
 
   // заметка сохраняется сама: через секунду после ввода и при выходе из поля
