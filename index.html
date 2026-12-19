@@ -114,6 +114,14 @@
   .group { display: flex; align-items: center; gap: 12px; margin: 18px 2px 10px; font-size: 12px; font-weight: 600; color: var(--hint); text-transform: uppercase; letter-spacing: .08em; }
   .group::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line), transparent); }
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  /* цифра «1» на углу карточки — клиенту пора напомнить (Егор 19.12) */
+  .card-wrap { position: relative; display: grid; animation: rise .45s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 35ms); }
+  .card-wrap > .card { animation: none; }
+  .badge { position: absolute; top: -7px; right: -7px; z-index: 3; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px;
+    display: grid; place-items: center; background: #ff3b30; color: #fff; font-size: 12.5px; font-weight: 700; line-height: 1;
+    font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px #050506, 0 4px 12px -2px rgba(255, 59, 48, .55); pointer-events: none; }
+  .badge[hidden] { display: none; }
+  .tab-badge { top: -6px; right: -2px; min-width: 18px; height: 18px; padding: 0 5px; font-size: 11px; }
   .card { display: flex; flex-direction: column; text-align: left; overflow: hidden; padding: 0; animation: rise .45s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 35ms); }
   /* матовое стекло как в iOS: сильное размытие и насыщенность — карточка чуть меняет оттенок от цвета фона под ней */
   .card.glass { background: linear-gradient(180deg, rgba(255, 255, 255, .085) 0%, rgba(255, 255, 255, .035) 100%);
@@ -304,7 +312,7 @@
   <div class="top-row"><h1>Client Parser<small id="total"></small></h1></div>
   <div class="tabs glass" role="tablist" aria-label="Статус клиентов">
     <button class="tab" role="tab" data-tab="new" aria-selected="true">Новые<b data-count="new"></b></button>
-    <button class="tab" role="tab" data-tab="written" aria-selected="false">Написал<b data-count="written"></b></button>
+    <button class="tab" role="tab" data-tab="written" aria-selected="false">Написал<b data-count="written"></b><span class="badge tab-badge" id="due" hidden aria-label="ждут напоминания"></span></button>
     <button class="tab" role="tab" data-tab="replied" aria-selected="false">Ответили<b data-count="replied"></b></button>
     <button class="tab" role="tab" data-tab="archive" aria-selected="false">Архив<b data-count="archive"></b></button>
   </div>
@@ -512,22 +520,29 @@
     return days <= 0 ? "сегодня" : days === 1 ? "вчера" : `${date}, ${days} ${plural(days, "день", "дня", "дней")} назад`;
   }
   const daysSince = (iso) => Math.floor((Date.now() - new Date(iso).getTime()) / 864e5);
-  // «Написал», 3+ дня без ответа и напоминание ещё не отправлено — даём готовый текст (Егор 19.12).
-  // Отправляет его Егор сам; одно напоминание на клиента — дальше не надоедаем.
-  const needsFollowup = (l) => l.status === "written" && !!l.status_at && daysSince(l.status_at) >= 3 && !l.followup_at;
-  function followupText(l) {
-    const when = daysSince(l.status_at) <= 7 ? "на днях" : "недавно";
+  // Напоминания клиенту в «Написал» (Егор 19.12), отправляет их Егор сам:
+  //   1 — через 3 дня без ответа; 2 — последнее, через 7 дней после первого. Больше не пишем.
+  function followupStep(l) {
+    if (l.status !== "written" || !l.status_at) return 0;
+    if (!l.followup_at) return daysSince(l.status_at) >= 3 ? 1 : 0;
+    if (!l.followup2_at) return daysSince(l.followup_at) >= 7 ? 2 : 0;
+    return 0;
+  }
+  function followupText(l, step) {
     const name = l.name ? ` для «${l.name}»` : "";
+    if (step === 2) {
+      return `Здравствуйте! Это Егор, пишу про сайт${name} в последний раз.\n\n`
+        + `Сайт нужен, чтобы клиенты с карт и из поиска могли записаться сами, даже ночью.\n\n`
+        + `Если интересно — напишите, если нет — больше не побеспокою.`;
+    }
+    const when = daysSince(l.status_at) <= 7 ? "на днях" : "недавно";
     return `Здравствуйте! Это Егор, ${when} присылал набросок сайта${name}. Успели посмотреть?\n\n`
       + `Интересно ваше мнение: что понравилось, что нет — поправлю под вас.\n\n`
       + `Если неактуально — просто напишите, больше не побеспокою.`;
   }
-  const outText = (l) => needsFollowup(l) ? followupText(l) : (l.message || "");
+  const outText = (l) => { const s = followupStep(l); return s ? followupText(l, s) : (l.message || ""); };
   function statusChip(l) {
-    if (l.status === "written" && l.status_at) {
-      if (needsFollowup(l)) return `<span class="chip" style="--c:var(--c-yellow)">Напомнить · ${daysSince(l.status_at)} дн.</span>`;
-      return l.followup_at ? `<span class="chip" style="--c:var(--hint)">Напомнил</span>` : "";
-    }
+    if (l.status === "written") return ""; // в «Написал» вместо пилюль — цифра «1» на углу карточки (Егор 19.12)
     if (["replied", "deal", "refused"].includes(l.status)) { const s = STATUS[l.status]; return `<span class="chip" style="--c:${s.color}">${s.label}</span>`; }
     return "";
   }
@@ -551,6 +566,8 @@
     const counts = { new: 0, written: 0, replied: 0, archive: 0 };
     for (const l of state.leads) counts[tabOf(l)]++;
     for (const k in counts) $(`[data-count="${k}"]`).textContent = counts[k] ? String(counts[k]) : "";
+    const dueAll = state.leads.filter((l) => followupStep(l)).length, dueEl = $("#due");
+    dueEl.textContent = dueAll ? String(dueAll) : ""; dueEl.hidden = !dueAll;
     document.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === state.tab)));
     $("#total").textContent = state.leads.length ? String(state.leads.length) : "";
 
@@ -571,7 +588,8 @@
       }
       const svc = service(l);
       const chans = contacts(l).slice(0, 5).map(([label, ic, color]) => `<i style="--c:${color}" title="${esc(label)}">${icon(ic)}</i>`).join("");
-      html += `<button class="card glass tap" style="--i:${Math.min(i++, 12)}" data-id="${esc(l.id)}" aria-label="${esc(l.name)}, ${esc(l.city)}">
+      const due = followupStep(l);
+      html += `<div class="card-wrap" style="--i:${Math.min(i, 12)}"><button class="card glass tap" style="--i:${Math.min(i++, 12)}" data-id="${esc(l.id)}" aria-label="${esc(l.name)}, ${esc(l.city)}${due ? ", нужно напомнить" : ""}">
         <div class="thumb">${picture(l, false)}</div>
         <div class="body">
           ${statusChip(l) || siteChip(l) ? `<div class="chips">${statusChip(l) || siteChip(l)}</div>` : ""}
@@ -579,7 +597,7 @@
           <div class="sub">${icon("pin")}<span>${esc(l.city)}${svc ? " · " + esc(svc) : ""}</span></div>
           <div class="foot"><div class="ch">${chans}</div>${scoreLine(l)}</div>
         </div>
-      </button>`;
+      </button>${due ? `<span class="badge" aria-hidden="true">1</span>` : ""}</div>`;
     }
     app.innerHTML = html + "</div>";
   }
@@ -632,7 +650,7 @@
     const back = inTelegram() && can("6.1") ? "" : `<button class="back" id="back">${icon("chev")}Назад</button>`;
     const svc = service(l);
     const chips = siteChip(l) + scoreChip(l, true);
-    const follow = needsFollowup(l), text = outText(l);
+    const follow = followupStep(l), text = outText(l);
     // Порядок (просьба Егора 14.12): под наброском — «Что написать» с прикреплённой кнопкой «Скопировать»;
     // справа — название, «Где написать», сразу после него «Почему подходит». На телефоне всё в одну колонку.
     app.innerHTML = `
@@ -645,8 +663,9 @@
         <button class="btn glass tap" id="zoom">${icon("expand")}Открыть</button>
       </div>` : ""}
       </div>
-      <section class="section d-msg"><h3>${follow ? "Напоминание клиенту" : "Что написать"}</h3>
-        ${follow ? `<p class="hint-line">Не ответили ${daysSince(l.status_at)} ${plural(daysSince(l.status_at), "день", "дня", "дней")}. Скопируйте и отправьте сами — один раз.</p>` : ""}
+      <section class="section d-msg"><h3>${follow === 2 ? "Последнее напоминание" : follow ? "Напоминание клиенту" : "Что написать"}</h3>
+        ${follow === 1 ? `<p class="hint-line">Не ответили ${daysSince(l.status_at)} ${plural(daysSince(l.status_at), "день", "дня", "дней")}. Скопируйте и отправьте сами.</p>` : ""}
+        ${follow === 2 ? `<p class="hint-line">После напоминания прошло ${daysSince(l.followup_at)} ${plural(daysSince(l.followup_at), "день", "дня", "дней")}. Это последнее сообщение — дальше не пишем.</p>` : ""}
         <div class="box glass msgbox"><div class="msg" id="msg">${text ? esc(text) : "Текст ещё не готов"}</div>
         ${text ? `<button class="btn solid attached" id="copy">${icon("copy")}Скопировать текст</button>` : ""}</div>
         ${follow ? `<button class="btn glass tap followed" id="followed">${icon("check")}Отправил напоминание</button>` : ""}
@@ -678,7 +697,7 @@
     app.querySelectorAll("[data-link]").forEach((b) => b.addEventListener("click", () => { haptic(); openUrl(links[+b.dataset.link][3]); }));
     const site = $("#site"); if (site) site.addEventListener("click", () => openUrl(/^https?:/i.test(l.website) ? l.website : "https://" + l.website));
     const copy = $("#copy"); if (copy) copy.addEventListener("click", () => copyText(text, copy));
-    const followed = $("#followed"); if (followed) followed.addEventListener("click", () => markFollowup(l));
+    const followed = $("#followed"); if (followed) followed.addEventListener("click", () => markFollowup(l, follow));
     const save = $("#save"); if (save) save.addEventListener("click", () => saveImage(l));
     const zoom = $("#zoom"); if (zoom) zoom.addEventListener("click", () => openUrl(l.hero_url));
     app.querySelectorAll("[data-status]").forEach((b) => b.addEventListener("click", () => setStatus(l, b.dataset.status)));
@@ -744,22 +763,23 @@
 
   async function setStatus(l, status) {
     const prev = l.status, prevAt = l.status_at;
-    const prevFollow = l.followup_at;
-    l.status = status; l.status_at = new Date().toISOString(); l.followup_at = null;
+    const prevFollow = l.followup_at, prevFollow2 = l.followup2_at;
+    l.status = status; l.status_at = new Date().toISOString(); l.followup_at = null; l.followup2_at = null;
     haptic(["written", "replied", "deal"].includes(status) ? "ok" : "");
     goList();
     toast(STATUS[status].toast);
     try { await api({ action: "status", id: l.id, status }); }
-    catch (e) { l.status = prev; l.status_at = prevAt; l.followup_at = prevFollow; renderList(); toast("Не сохранилось — нет связи. Попробуй ещё раз"); }
+    catch (e) { l.status = prev; l.status_at = prevAt; l.followup_at = prevFollow; l.followup2_at = prevFollow2; renderList(); toast("Не сохранилось — нет связи. Попробуй ещё раз"); }
   }
 
-  async function markFollowup(l) {
-    l.followup_at = new Date().toISOString();
+  async function markFollowup(l, step) {
+    const key = step === 2 ? "followup2_at" : "followup_at";
+    l[key] = new Date().toISOString();
     haptic("ok");
     goList();
-    toast("Отмечено: напомнил. Больше напоминать не буду");
-    try { await api({ action: "followup", id: l.id }); }
-    catch (e) { l.followup_at = null; renderList(); toast("Не сохранилось — нет связи. Попробуй ещё раз"); }
+    toast(step === 2 ? "Отмечено: последнее напоминание отправлено" : "Отмечено: напомнил. Через неделю — последнее напоминание");
+    try { await api({ action: "followup", id: l.id, step }); }
+    catch (e) { l[key] = null; renderList(); toast("Не сохранилось — нет связи. Попробуй ещё раз"); }
   }
 
   // заметка сохраняется сама: через секунду после ввода и при выходе из поля
