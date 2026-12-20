@@ -215,6 +215,8 @@
   .box li + li { margin-top: 4px; }
   .row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 0 14px; text-align: left; font-size: 16px; font-weight: 500; transition: background .2s var(--ease); }
   .row + .row { border-top: 1px solid var(--line); }
+  /* «Их сайт» под текстом — отделён линией того же цвета, что контур плашки (Егор 20.12) */
+  .box > :not(.row) + .row { border-top: 1px solid var(--line); }
   .row:active { background: rgba(255, 255, 255, .06); }
   @media (hover: hover) { .row:hover { background: rgba(255, 255, 255, .05); } .row:hover .chev { transform: translateX(2px); color: var(--text); } }
   .row .ico { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: var(--c); flex: none;
