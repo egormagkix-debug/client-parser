@@ -165,7 +165,7 @@
 
   /* значки контактов */
   .foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: auto; padding-top: 4px; min-height: 26px; }
-  .score { display: inline-flex; align-items: center; gap: 3px; font-size: 12.5px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
+  .score { flex: none; display: inline-flex; align-items: center; gap: 3px; font-size: 12.5px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
   .score svg.i { width: 12px; height: 12px; }
   .score .star { color: var(--c-yellow); fill: var(--c-yellow); stroke: none; }
   /* звезда рейтинга — контурная, как значки каналов (образец Егора), жёлтая */
@@ -173,8 +173,10 @@
   .chip .mk.star { width: 12px; height: 12px; }
   .detail .chip .mk.star { width: 14px; height: 14px; }
   .score em { font-style: normal; font-weight: 400; color: var(--hint); }
-  .ch { display: flex; gap: 4px; min-width: 0; overflow: hidden; }
-  .ch > i { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; color: var(--c);
+  /* значки всегда 26px; что не влезло — листается пальцем вбок (Егор 20.12) */
+  .ch { display: flex; gap: 4px; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; touch-action: pan-x pan-y; }
+  .ch::-webkit-scrollbar { display: none; }
+  .ch > i { flex: none; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; color: var(--c);
     background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 32%, transparent); }
   .ch svg.i, .ch .mk { width: 14px; height: 14px; }
   /* значки каналов строго по центру квадратика; свечение Егор попросил убрать (14.12) */
@@ -590,7 +592,7 @@
         group = g;
       }
       const svc = service(l);
-      const chans = contacts(l).slice(0, 5).map(([label, ic, color]) => `<i style="--c:${color}" title="${esc(label)}">${icon(ic)}</i>`).join("");
+      const chans = contacts(l).map(([label, ic, color]) => `<i style="--c:${color}" title="${esc(label)}">${icon(ic)}</i>`).join("");
       const due = followupStep(l);
       html += `<div class="card-wrap" style="--i:${Math.min(i, 12)}"><button class="card glass tap" style="--i:${Math.min(i++, 12)}" data-id="${esc(l.id)}" aria-label="${esc(l.name)}, ${esc(l.city)}${due ? ", нужно напомнить" : ""}">
         <div class="thumb">${picture(l, false)}</div>
