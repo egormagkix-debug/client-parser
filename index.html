@@ -112,7 +112,7 @@
   .group::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line), transparent); }
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   /* цифра «1» на углу карточки — клиенту пора напомнить (Егор 19.12) */
-  .card-wrap { position: relative; display: grid; animation: rise .45s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 35ms); }
+  .card-wrap { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); animation: rise .45s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 35ms); }
   .card-wrap > .card { animation: none; }
   .badge { position: absolute; top: -7px; right: -7px; z-index: 3; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px;
     display: grid; place-items: center; color: #fff; font-size: 12.5px; font-weight: 700; line-height: 1;
@@ -124,7 +124,7 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 -1px 0 rgba(0, 0, 0, .12), 0 4px 14px -4px rgba(255, 59, 48, .5); }
   .badge[hidden] { display: none; }
   .tab-badge { top: -6px; right: -2px; min-width: 18px; height: 18px; padding: 0 5px; font-size: 11px; }
-  .card { display: flex; flex-direction: column; text-align: left; overflow: hidden; padding: 0; animation: rise .45s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 35ms); }
+  .card { display: flex; flex-direction: column; min-width: 0; text-align: left; padding: 0; animation: rise .45s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 35ms); }
   /* матовое стекло как в iOS: сильное размытие и насыщенность — карточка чуть меняет оттенок от цвета фона под ней */
   .card.glass { background: linear-gradient(180deg, rgba(255, 255, 255, .085) 0%, rgba(255, 255, 255, .035) 100%);
     -webkit-backdrop-filter: blur(24px) saturate(190%) brightness(1.08); backdrop-filter: blur(24px) saturate(190%) brightness(1.08);
@@ -198,7 +198,10 @@
   /* ---------- карточка клиента ---------- */
   .detail { padding: 12px 16px calc(100px + var(--safe-bottom)); animation: enter .3s var(--ease); }
   @keyframes enter { from { opacity: 0; transform: translateY(8px); } }
-  .hero { border-radius: var(--r); overflow: hidden; aspect-ratio: 16 / 10; position: relative; padding: 0; }
+  .hero { border-radius: var(--r); aspect-ratio: 16 / 10; position: relative; padding: 0; }
+  .hero img, .hero .initials { border-radius: calc(var(--r) - 1px); }
+  .card .thumb { border-radius: calc(var(--r) - 1px) calc(var(--r) - 1px) 0 0; }
+  .card .body, .card .body::before { border-radius: 0 0 calc(var(--r) - 1px) calc(var(--r) - 1px); }
   .hero .initials { font-size: 48px; }
   .hero-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
   .detail h2 { margin: 22px 0 8px; font-size: 26px; line-height: 1.15; font-weight: 700; letter-spacing: -.025em; }
@@ -209,7 +212,9 @@
 
   .section { margin-top: 26px; }
   .section h3 { margin: 0 4px 10px; font-size: 12px; font-weight: 600; color: var(--hint); text-transform: uppercase; letter-spacing: .08em; }
-  .box { overflow: hidden; }
+  /* без overflow: hidden — иначе срезается светящаяся окантовка; углы скругляют сами вложенные блоки */
+  .box > :first-child { border-top-left-radius: calc(var(--r) - 1px); border-top-right-radius: calc(var(--r) - 1px); }
+  .box > :last-child { border-bottom-left-radius: calc(var(--r) - 1px); border-bottom-right-radius: calc(var(--r) - 1px); }
   .box p { margin: 0; padding: 14px 16px; font-size: 15px; color: var(--text-2); }
   .box ul { margin: 0; padding: 2px 16px 14px 34px; font-size: 15px; color: var(--text-2); }
   .box li + li { margin-top: 4px; }
@@ -218,6 +223,15 @@
   /* «Их сайт» под текстом — отделён линией того же цвета, что контур плашки (Егор 20.12) */
   .box > :not(.row) + .row { border-top: 1px solid var(--line); }
   .row:active { background: rgba(255, 255, 255, .06); }
+  /* у каждой строки («WhatsApp», «Telegram»…) свой фонарик и своя окантовка, а не общие на всю плашку (Егор 25.12) */
+  .row { position: relative; isolation: isolate; }
+  .row::before, .row::after { content: ""; position: absolute; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .3s var(--ease); }
+  .row::before { inset: 0; z-index: -1; background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, .14), rgba(255, 255, 255, .05) 40%, transparent 72%); }
+  .row::after { inset: -1px; padding: 1px;
+    background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 0%), #fff, rgba(255, 255, 255, .28) 40%, rgba(255, 255, 255, .06) 75%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+            mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+  .row.lit::before, .row.lit::after { opacity: 1; }
   @media (hover: hover) { .row:hover { background: rgba(255, 255, 255, .05); } .row:hover .chev { transform: translateX(2px); color: var(--text); } }
   .row .ico { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: var(--c); flex: none;
     background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 32%, transparent); }
@@ -893,7 +907,7 @@
   // окантовка светится там, где курсор или палец
   let litEl = null;
   function lightRim(e) {
-    const g = e.target.closest && e.target.closest(".glass");
+    const g = e.target.closest && e.target.closest(".row, .glass");
     if (litEl && litEl !== g) litEl.classList.remove("lit");
     litEl = g;
     if (!g) return;
