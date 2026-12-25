@@ -701,7 +701,13 @@
       </div></div>`;
     const backBtn = $("#back"); if (backBtn) backBtn.addEventListener("click", () => history.back());
     const links = contacts(l);
-    app.querySelectorAll("[data-link]").forEach((b) => b.addEventListener("click", () => { haptic(); openUrl(links[+b.dataset.link][3]); }));
+    app.querySelectorAll("[data-link]").forEach((b) => b.addEventListener("click", () => {
+      haptic();
+      const [, ic, , url] = links[+b.dataset.link];
+      // ВК не принимает готовый текст в ссылке — копируем его сами, остаётся вставить в чат (Егор 25.12)
+      if (ic === "vk" && text) toast(copyNow(text) ? "Сообщение скопировано — вставь его в чат" : "Не скопировалось — нажми «Скопировать текст»");
+      openUrl(url);
+    }));
     const site = $("#site"); if (site) site.addEventListener("click", () => openUrl(/^https?:/i.test(l.website) ? l.website : "https://" + l.website));
     const copy = $("#copy"); if (copy) copy.addEventListener("click", () => copyText(text, copy));
     const followed = $("#followed"); if (followed) followed.addEventListener("click", () => markFollowup(l, follow));
@@ -713,15 +719,19 @@
   }
 
   // ---------- действия ----------
+  // копирует сразу, без ожидания: успевает до перехода на другую страницу
+  function copyNow(text) {
+    let ok = false;
+    const ta = document.createElement("textarea"); ta.value = text; ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;top:0;left:0;opacity:0"; document.body.appendChild(ta);
+    ta.select(); ta.setSelectionRange(0, text.length);
+    try { ok = document.execCommand("copy"); } catch (_) {}
+    ta.remove();
+    return ok;
+  }
   async function copyText(text, btn) {
     let ok = false;
-    try { await navigator.clipboard.writeText(text); ok = true; } catch (_) {
-      const ta = document.createElement("textarea"); ta.value = text; ta.setAttribute("readonly", "");
-      ta.style.cssText = "position:fixed;top:0;left:0;opacity:0"; document.body.appendChild(ta);
-      ta.select(); ta.setSelectionRange(0, text.length);
-      try { ok = document.execCommand("copy"); } catch (_) {}
-      ta.remove();
-    }
+    try { await navigator.clipboard.writeText(text); ok = true; } catch (_) { ok = copyNow(text); }
     if (ok) {
       haptic("ok");
       btn.innerHTML = `${icon("check")}Скопировано`;
