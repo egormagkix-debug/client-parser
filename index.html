@@ -124,8 +124,9 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 -1px 0 rgba(0, 0, 0, .12), 0 4px 14px -4px rgba(255, 59, 48, .5); }
   .badge[hidden] { display: none; }
   /* всегда ровный круг одного размера, сколько бы цифр ни было (Егор 29.12) */
-  .tab-badge { top: -9px; right: -9px; width: 20px; min-width: 0; height: 20px; padding: 0; border-radius: 50%; font-size: 10.5px; letter-spacing: -.03em; }
-  .tab-badge.many { font-size: 8.5px; }
+  .cnt { position: relative; display: inline-flex; }
+  .tab-badge { top: auto; right: auto; bottom: calc(100% + 2px); left: calc(100% - 10px); width: 24px; min-width: 0; height: 24px; padding: 0; border-radius: 50%; font-size: 12px; font-variant-numeric: proportional-nums; letter-spacing: -.05em; text-indent: -.05em; }
+  .tab-badge.many { font-size: 10px; }
   .card { display: flex; flex-direction: column; min-width: 0; text-align: left; padding: 0; animation: rise .45s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 35ms); }
   /* матовое стекло как в iOS: сильное размытие и насыщенность — карточка чуть меняет оттенок от цвета фона под ней */
   .card.glass { background: linear-gradient(180deg, rgba(255, 255, 255, .085) 0%, rgba(255, 255, 255, .035) 100%);
@@ -337,7 +338,7 @@
   <div class="top-row"><h1>Client Parser<small id="total"></small></h1><button class="to-browser" id="to-browser" type="button" title="Открыть на весь экран в браузере" aria-label="Открыть на весь экран в браузере" hidden></button></div>
   <div class="tabs glass" role="tablist" aria-label="Статус клиентов">
     <button class="tab" role="tab" data-tab="new" aria-selected="true">Новые<b data-count="new"></b></button>
-    <button class="tab" role="tab" data-tab="written" aria-selected="false">Написал<b data-count="written"></b><span class="badge tab-badge" id="due" hidden aria-label="ждут напоминания"></span></button>
+    <button class="tab" role="tab" data-tab="written" aria-selected="false">Написал<span class="cnt"><b data-count="written"></b><span class="badge tab-badge" id="due" hidden aria-label="ждут напоминания"></span></span></button>
     <button class="tab" role="tab" data-tab="replied" aria-selected="false">Ответили<b data-count="replied"></b></button>
     <button class="tab" role="tab" data-tab="archive" aria-selected="false">Архив<b data-count="archive"></b></button>
   </div>
