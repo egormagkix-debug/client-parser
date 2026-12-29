@@ -125,7 +125,7 @@
   .badge[hidden] { display: none; }
   /* всегда ровный круг одного размера, сколько бы цифр ни было (Егор 29.12) */
   .cnt { position: relative; display: inline-flex; }
-  .tab-badge { top: auto; right: auto; bottom: calc(100% + 2px); left: calc(100% - 10px); width: 24px; min-width: 0; height: 24px; padding: 0; border-radius: 50%; font-size: 12px; font-variant-numeric: proportional-nums; letter-spacing: -.05em; text-indent: -.05em; }
+  .tab-badge { top: auto; right: auto; bottom: calc(100% + 2px); left: calc(100% - 7px); width: 24px; min-width: 0; height: 24px; padding: 0; border-radius: 50%; font-size: 12px; font-variant-numeric: proportional-nums; letter-spacing: -.05em; text-indent: -.05em; }
   .tab-badge.many { font-size: 10px; }
   .card { display: flex; flex-direction: column; min-width: 0; text-align: left; padding: 0; animation: rise .45s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 35ms); }
   /* матовое стекло как в iOS: сильное размытие и насыщенность — карточка чуть меняет оттенок от цвета фона под ней */
@@ -314,7 +314,7 @@
     .top { padding-top: 28px; display: grid; grid-template-columns: 1fr auto; align-items: end; column-gap: 24px; }
     .top-row { margin-bottom: 0; }
     .top h1 { font-size: 34px; }
-    .tabs { width: 540px; }
+    .tabs { width: 540px; } .tab-badge { left: calc(100% - 5px); }
     .grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
     .card { cursor: pointer; }
     .card.tap:hover { transform: translateY(-3px); }
