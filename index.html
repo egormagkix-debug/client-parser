@@ -39,7 +39,7 @@
     --c-orange: #ff9f4a; --c-violet: #b18cff; --c-yellow: #f5d04c; --c-green: #5ee39a; --c-red: #ff6b6b;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html { background: var(--bg); }
+  html { background: var(--bg); scrollbar-gutter: stable; }
   html, body { margin: 0; color: var(--text); }
   body {
     font: 400 16px/1.45 "Onest", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
@@ -96,9 +96,12 @@
   .top h1 { margin: 0; font-size: 28px; line-height: 1.1; font-weight: 700; letter-spacing: -.025em; display: flex; align-items: baseline; gap: 10px; }
   .top h1 small { font-size: 15px; font-weight: 400; color: var(--hint); letter-spacing: 0; }
   .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; border-radius: 14px; }
-  .tab { position: relative; min-height: 40px; border-radius: 10px; font-size: 13.5px; padding: 0 2px; font-weight: 600; color: var(--hint); display: flex; align-items: center; justify-content: center; gap: 6px; transition: background .2s var(--ease), color .2s var(--ease), box-shadow .2s var(--ease); }
+  .tab { position: relative; min-height: 40px; border-radius: 10px; font-size: 13.5px; padding: 0 2px; font-weight: 600; color: var(--hint); display: flex; align-items: center; justify-content: center; gap: 6px; transition: background .2s var(--ease), color .2s var(--ease), box-shadow .2s var(--ease); touch-action: manipulation; }
   .tab:hover { color: var(--text-2); }
-  .tab[aria-selected="true"] { color: var(--text); background: rgba(255, 255, 255, .11); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 0 0 1px rgba(255, 255, 255, .07), 0 4px 18px -6px rgba(255, 255, 255, .18); }
+  .tab[aria-selected="true"] { color: var(--text); }
+  /* подсветка выбранной вкладки: одна на всех, плавно переезжает; место и ширину ставит placeSlider */
+  .tab-slider { position: absolute; left: 0; top: 4px; bottom: 4px; width: 0; border-radius: 10px; pointer-events: none; background: rgba(255, 255, 255, .11); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 0 0 1px rgba(255, 255, 255, .07), 0 4px 18px -6px rgba(255, 255, 255, .18); }
+  .tab-slider.go { transition: transform .28s cubic-bezier(.3, .7, .2, 1); }
   .tab b { font-weight: 500; font-size: 12px; line-height: 1; color: var(--hint); letter-spacing: -.02em; }
   .tab { line-height: 1; }
   .num { letter-spacing: -.01em; }
@@ -112,8 +115,7 @@
   .group::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line), transparent); }
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   /* цифра «1» на углу карточки — клиенту пора напомнить (Егор 19.12) */
-  .card-wrap { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); animation: rise .45s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 35ms); }
-  .card-wrap > .card { animation: none; }
+  .card-wrap { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); }
   .badge { position: absolute; top: -7px; right: -7px; z-index: 3; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px;
     display: grid; place-items: center; color: #fff; font-size: 12.5px; font-weight: 700; line-height: 1;
     font-variant-numeric: tabular-nums; pointer-events: none;
@@ -127,12 +129,17 @@
   .cnt { position: relative; display: inline-flex; }
   .tab-badge { top: auto; right: auto; bottom: calc(100% + 2px); left: calc(100% - 7px); width: 24px; min-width: 0; height: 24px; padding: 0; border-radius: 50%; font-size: 12px; font-variant-numeric: proportional-nums; letter-spacing: -.05em; text-indent: -.05em; }
   .tab-badge.many { font-size: 10px; }
-  .card { display: flex; flex-direction: column; min-width: 0; text-align: left; padding: 0; animation: rise .45s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 35ms); }
+  .card { display: flex; flex-direction: column; min-width: 0; text-align: left; padding: 0; }
   /* матовое стекло как в iOS: сильное размытие и насыщенность — карточка чуть меняет оттенок от цвета фона под ней */
   .card.glass { background: linear-gradient(180deg, rgba(255, 255, 255, .085) 0%, rgba(255, 255, 255, .035) 100%);
     -webkit-backdrop-filter: blur(24px) saturate(190%) brightness(1.08); backdrop-filter: blur(24px) saturate(190%) brightness(1.08);
     border-color: rgba(255, 255, 255, .10); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), inset 0 0 0 1px rgba(255, 255, 255, .02), 0 12px 32px -14px rgba(0, 0, 0, .7); }
-  @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+  /* появление и смена вкладок — как в архиве Telegram (Егор 29.12): первый раз карточки всплывают, при смене вкладки весь список сразу выезжает с её стороны */
+  @keyframes rise { from { opacity: 0; transform: translate(var(--from, 0, 10px)); } }
+  .pane.first .card-wrap { animation: rise .32s var(--ease) backwards; animation-delay: calc(min(var(--i, 0), 8) * 20ms); }
+  .pane.slide { animation: rise .32s var(--ease) backwards; }
+  .pane.quick > .late:not(.on) { display: none; }
+  .list { overflow-x: clip; }
   .thumb { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: rgba(255, 255, 255, .04); }
   .thumb::after { content: ""; position: absolute; inset: 0; z-index: 2; background: linear-gradient(180deg, transparent 55%, rgba(5, 5, 6, .55)); pointer-events: none; }
   .thumb img, .hero img { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .6s var(--ease); }
@@ -364,6 +371,7 @@
 <header class="top" id="top">
   <div class="top-row"><h1>Client Parser<small id="total"></small></h1><button class="to-browser" id="to-browser" type="button" title="Открыть на весь экран в браузере" aria-label="Открыть на весь экран в браузере" hidden></button></div>
   <div class="tabs glass" role="tablist" aria-label="Статус клиентов">
+    <span class="tab-slider" aria-hidden="true"></span>
     <button class="tab" role="tab" data-tab="new" aria-selected="true">Новые<b data-count="new"></b></button>
     <button class="tab" role="tab" data-tab="written" aria-selected="false">Написал<span class="cnt"><b data-count="written"></b><span class="badge tab-badge" id="due" hidden aria-label="ждут напоминания"></span></span></button>
     <button class="tab" role="tab" data-tab="replied" aria-selected="false">Ответили<b data-count="replied"></b></button>
@@ -613,30 +621,25 @@
   }
 
   // ---------- экраны ----------
-  function renderList() {
-    $("#top").hidden = false;
-    const app = $("#app"); app.className = "list";
-    const counts = { new: 0, written: 0, replied: 0, archive: 0 };
-    for (const l of state.leads) counts[tabOf(l)]++;
-    for (const k in counts) $(`[data-count="${k}"]`).textContent = counts[k] ? String(counts[k]) : "";
-    const dueAll = state.leads.filter((l) => followupStep(l)).length, dueEl = $("#due");
-    dueEl.textContent = dueAll > 99 ? "99+" : dueAll ? String(dueAll) : ""; dueEl.classList.toggle("many", dueAll > 99); dueEl.hidden = !dueAll;
-    document.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === state.tab)));
-    $("#total").textContent = state.leads.length ? String(state.leads.length) : "";
-
-    const items = state.leads.filter((l) => tabOf(l) === state.tab);
+  // Готовые списки вкладок лежат в памяти: нажатие только подставляет нужный, а не строит его заново.
+  const TAB_ORDER = ["new", "written", "replied", "archive"];
+  const panes = {}; // вкладка → { key, el }
+  let shows = 0;
+  function buildPane(tab) {
+    const el = document.createElement("div"); el.className = "pane";
+    const items = state.leads.filter((l) => tabOf(l) === tab);
     if (!items.length) {
-      const text = { new: ["Новых клиентов нет", "Утром парсер пришлёт свежих"], written: ["Пока никому не написал", "Нажми «Написал» в карточке клиента"], replied: ["Пока никто не ответил", "Когда ответят — нажми «Ответил» в карточке"], archive: ["Архив пуст", "Сюда попадут пропущенные и отказавшиеся"] }[state.tab];
-      app.innerHTML = `<div class="empty"><div class="ring glass">${icon("inbox")}</div><strong>${text[0]}</strong>${text[1]}</div>`;
-      return;
+      const text = { new: ["Новых клиентов нет", "Утром парсер пришлёт свежих"], written: ["Пока никому не написал", "Нажми «Написал» в карточке клиента"], replied: ["Пока никто не ответил", "Когда ответят — нажми «Ответил» в карточке"], archive: ["Архив пуст", "Сюда попадут пропущенные и отказавшиеся"] }[tab];
+      el.innerHTML = `<div class="empty"><div class="ring glass">${icon("inbox")}</div><strong>${text[0]}</strong>${text[1]}</div>`;
+      return el;
     }
     let html = "", group = null, i = 0;
     for (const l of items) {
       const g = dayLabel(l.created_at);
       if (g !== group) {
-        if (group !== null) html += "</div>";
+        if (group !== null) html += "</div></section>";
         const n = items.filter((x) => dayLabel(x.created_at) === g).length;
-        html += `<div class="group"><span>${esc(g)} · <span class="num">${n}</span></span></div><div class="grid">`;
+        html += `<section${i >= 12 ? ' class="late"' : ""}><div class="group"><span>${esc(g)} · <span class="num">${n}</span></span></div><div class="grid">`;
         group = g;
       }
       const svc = service(l);
@@ -652,7 +655,73 @@
         </div>
       </button>${due ? `<span class="badge" aria-hidden="true">1</span>` : ""}</div>`;
     }
-    app.innerHTML = html + "</div>";
+    el.innerHTML = html + "</div></section>";
+    return el;
+  }
+  // список строим заново, только если в этой вкладке что-то изменилось (клиент, статус, напоминание, наступил новый день)
+  function paneOf(tab) {
+    const key = new Date().toDateString() + state.leads.filter((l) => tabOf(l) === tab).map((l) => l.id + l.status + followupStep(l)).join("|");
+    if (!panes[tab] || panes[tab].key !== key) panes[tab] = { key, el: buildPane(tab) };
+    return panes[tab].el;
+  }
+  // side: 1 или -1 — с какой стороны выезжает, 0 — без анимации, "first" — карточки всплывают
+  function showPane(side) {
+    const el = paneOf(state.tab), app = $("#app"), show = ++shows;
+    el.className = "pane";
+    const late = side && side !== "first" ? [...el.querySelectorAll(":scope > .late")] : [];
+    late.forEach((g) => g.classList.remove("on"));
+    if (late.length) el.classList.add("quick"); // сначала то, что видно; остальное сразу после анимации
+    app.className = "list";
+    app.replaceChildren(el);
+    if (side === "first") { el.classList.add("first"); setTimeout(() => el.classList.remove("first"), 700); }
+    else if (side) {
+      const target = el.firstElementChild.classList.contains("empty") ? el.firstElementChild : el; // «пусто» закреплено на экране, его сдвигаем само
+      target.animate([{ opacity: 0, transform: `translate(${side * 28}px, 0)` }, { opacity: 1, transform: "none" }], { duration: calm.matches ? 0 : 320, easing: "cubic-bezier(.2, .8, .2, 1)" });
+    }
+    if (late.length) setTimeout(function next() {
+      if (show !== shows) return;
+      const g = late.shift(); if (!g) return;
+      g.classList.add("on"); requestAnimationFrame(next);
+    }, 330);
+  }
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+  // заранее строим остальные вкладки и подгружаем их первые картинки, пока человек смотрит на текущую
+  function warm() {
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 60)), leads = state.leads;
+    const queue = TAB_ORDER.filter((t) => t !== state.tab);
+    const step = () => {
+      const t = queue.shift(); if (!t || leads !== state.leads) return;
+      [...paneOf(t).querySelectorAll(".thumb img")].slice(0, 6).forEach((im) => { im.loading = "eager"; });
+      idle(step);
+    };
+    idle(step);
+  }
+  function placeSlider(move) {
+    const t = $(`.tab[data-tab="${state.tab}"]`), sl = $(".tab-slider");
+    if (!t.offsetWidth) return;
+    sl.classList.toggle("go", !!move);
+    sl.style.width = t.offsetWidth + "px"; sl.style.transform = `translateX(${t.offsetLeft}px)`;
+  }
+  const markTab = () => document.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === state.tab)));
+  function switchTab(tab) {
+    const side = Math.sign(TAB_ORDER.indexOf(tab) - TAB_ORDER.indexOf(state.tab));
+    state.tab = tab; state.scrollY = 0;
+    markTab(); placeSlider(true);
+    showPane(side); window.scrollTo(0, 0);
+    haptic();
+  }
+  function renderList(first) {
+    $("#top").hidden = false;
+    const counts = { new: 0, written: 0, replied: 0, archive: 0 };
+    for (const l of state.leads) counts[tabOf(l)]++;
+    for (const k in counts) $(`[data-count="${k}"]`).textContent = counts[k] ? String(counts[k]) : "";
+    const dueAll = state.leads.filter((l) => followupStep(l)).length, dueEl = $("#due");
+    dueEl.textContent = dueAll > 99 ? "99+" : dueAll ? String(dueAll) : ""; dueEl.classList.toggle("many", dueAll > 99); dueEl.hidden = !dueAll;
+    $("#total").textContent = state.leads.length ? String(state.leads.length) : "";
+    markTab(); placeSlider();
+    if (first) for (const t of TAB_ORDER) delete panes[t]; // свежая загрузка: новые ссылки на картинки
+    showPane(first ? "first" : 0);
+    warm();
   }
 
   // Номер Telegram открывает только с плюсом: t.me/+7937…; без него уводит на telegram.org.
@@ -876,16 +945,19 @@
     window.scrollTo(0, state.scrollY);
   }
   if (tg && tg.BackButton) tg.BackButton.onClick(goList);
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual"; // место в списке после «Назад» возвращаем сами
   window.addEventListener("popstate", () => { if (state.openId) goList(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.openId && !inTelegram()) history.back(); });
 
   const setTabsB = () => document.documentElement.style.setProperty("--tabs-b", Math.max(0, $(".tabs").getBoundingClientRect().bottom) + "px");
-  if (window.ResizeObserver) { const ro = new ResizeObserver(setTabsB); ro.observe($("#top")); ro.observe(document.body); }
+  let topW = 0; const fitTabs = () => { const w = $("#top").offsetWidth; if (w !== topW) { topW = w; placeSlider(); } };
+  if (window.ResizeObserver) { const ro = new ResizeObserver(() => { setTabsB(); fitTabs(); }); ro.observe($("#top")); ro.observe(document.body); }
   window.addEventListener("resize", setTabsB); setTabsB();
-  document.querySelector(".tabs").addEventListener("click", (e) => {
-    const t = e.target.closest(".tab"); if (!t || t.dataset.tab === state.tab) return;
-    state.tab = t.dataset.tab; state.scrollY = 0; haptic(); renderList(); window.scrollTo(0, 0);
-  });
+  // вкладка открывается при касании, а не при отпускании; click остаётся для клавиатуры и экранного диктора
+  const pickTab = (e) => { const t = e.target.closest(".tab"); if (t && t.dataset.tab !== state.tab) switchTab(t.dataset.tab); };
+  $(".tabs").addEventListener("pointerdown", (e) => { if (e.button === 0) pickTab(e); });
+  $(".tabs").addEventListener("click", pickTab);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => placeSlider());
   $("#app").addEventListener("click", (e) => { const c = e.target.closest(".card"); if (c) { haptic(); openLead(c.dataset.id); } });
   window.addEventListener("scroll", () => $("#top").classList.toggle("scrolled", window.scrollY > 4), { passive: true });
 
@@ -1044,7 +1116,7 @@
     try {
       const { leads } = await api({ action: "list" });
       state.leads = (leads || []).map(tidy);
-      if (state.openId && byId(state.openId)) renderDetail(byId(state.openId)); else renderList();
+      if (state.openId && byId(state.openId)) renderDetail(byId(state.openId)); else renderList(true);
     } catch (e) {
       if (e.status === 401 && !inTelegram()) { localStorage.removeItem(LOGIN_KEY); return showLogin("Вход устарел — войди ещё раз"); }
       if (e.status === 401) showError("Сессия устарела", "Закрой приложение и открой его заново из бота", false);
