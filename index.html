@@ -192,7 +192,8 @@
   .skel { border-radius: var(--r); aspect-ratio: 16 / 18; background: linear-gradient(100deg, rgba(255, 255, 255, .03) 30%, rgba(255, 255, 255, .08) 50%, rgba(255, 255, 255, .03) 70%); background-size: 220% 100%; animation: shimmer 1.3s linear infinite; border: 1px solid var(--line); }
   @keyframes shimmer { to { background-position: -220% 0; } }
 
-  .empty { position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--hint); padding: 24px; font-size: 15px; pointer-events: none; }
+  /* ровно посередине между низом вкладок и низом окна (Егор 29.12); --tabs-b ставит скрипт */
+  .empty { position: fixed; inset: var(--tabs-b, 0px) 0 var(--safe-bottom); z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--hint); padding: 24px; font-size: 15px; pointer-events: none; }
   .empty > * { pointer-events: auto; }
   .empty .ring { width: 64px; height: 64px; margin: 0 auto 16px; border-radius: 20px; display: grid; place-items: center; color: var(--text-2); }
   .empty .ring svg.i { width: 28px; height: 28px; stroke-width: 1.5; }
@@ -852,6 +853,9 @@
   window.addEventListener("popstate", () => { if (state.openId) goList(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.openId && !inTelegram()) history.back(); });
 
+  const setTabsB = () => document.documentElement.style.setProperty("--tabs-b", Math.max(0, $(".tabs").getBoundingClientRect().bottom) + "px");
+  if (window.ResizeObserver) { const ro = new ResizeObserver(setTabsB); ro.observe($("#top")); ro.observe(document.body); }
+  window.addEventListener("resize", setTabsB); setTabsB();
   document.querySelector(".tabs").addEventListener("click", (e) => {
     const t = e.target.closest(".tab"); if (!t || t.dataset.tab === state.tab) return;
     state.tab = t.dataset.tab; state.scrollY = 0; haptic(); renderList(); window.scrollTo(0, 0);
