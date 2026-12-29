@@ -123,7 +123,9 @@
     border: 1px solid rgba(255, 255, 255, .16);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 -1px 0 rgba(0, 0, 0, .12), 0 4px 14px -4px rgba(255, 59, 48, .5); }
   .badge[hidden] { display: none; }
-  .tab-badge { top: -6px; right: -2px; min-width: 18px; height: 18px; padding: 0 5px; font-size: 11px; }
+  /* всегда ровный круг одного размера, сколько бы цифр ни было (Егор 29.12) */
+  .tab-badge { top: -9px; right: -9px; width: 20px; min-width: 0; height: 20px; padding: 0; border-radius: 50%; font-size: 10.5px; letter-spacing: -.03em; }
+  .tab-badge.many { font-size: 8.5px; }
   .card { display: flex; flex-direction: column; min-width: 0; text-align: left; padding: 0; animation: rise .45s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 35ms); }
   /* матовое стекло как в iOS: сильное размытие и насыщенность — карточка чуть меняет оттенок от цвета фона под ней */
   .card.glass { background: linear-gradient(180deg, rgba(255, 255, 255, .085) 0%, rgba(255, 255, 255, .035) 100%);
@@ -590,7 +592,7 @@
     for (const l of state.leads) counts[tabOf(l)]++;
     for (const k in counts) $(`[data-count="${k}"]`).textContent = counts[k] ? String(counts[k]) : "";
     const dueAll = state.leads.filter((l) => followupStep(l)).length, dueEl = $("#due");
-    dueEl.textContent = dueAll ? String(dueAll) : ""; dueEl.hidden = !dueAll;
+    dueEl.textContent = dueAll > 99 ? "99+" : dueAll ? String(dueAll) : ""; dueEl.classList.toggle("many", dueAll > 99); dueEl.hidden = !dueAll;
     document.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === state.tab)));
     $("#total").textContent = state.leads.length ? String(state.leads.length) : "";
 
