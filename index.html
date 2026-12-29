@@ -290,8 +290,12 @@
   .login .fine { margin: 22px 0 0; font-size: 13px; color: var(--hint); }
   .login .fine a { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--line-2); }
   .ghost { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 14px; border-radius: 12px; font-size: 14px; color: var(--text-2); }
-  .banner { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; font-size: 15px; font-weight: 600; text-align: left; }
-  .banner svg.i { width: 18px; height: 18px; }
+  /* «на весь экран в браузере»: только значок справа от заголовка, видимый размер 20px, нажатие 44px */
+  .to-browser { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -8px 0; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--text-2); cursor: pointer; transition: color .2s, transform .2s; }
+  .to-browser[hidden] { display: none; }
+  .to-browser svg.i { width: 20px; height: 20px; }
+  .to-browser:active { transform: scale(.94); color: var(--text); }
+  @media (hover: hover) { .to-browser:hover { color: var(--text); } }
   .back { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; margin: 0 0 10px -6px; padding: 0 10px 0 6px; border-radius: 12px; color: var(--text-2); font-size: 15px; }
   .back:hover { color: var(--text); background: rgba(255, 255, 255, .05); }
   .back svg.i { transform: rotate(180deg); }
@@ -305,7 +309,6 @@
     .list { max-width: 1320px; padding-left: 40px; padding-right: 40px; }
     .top { padding-left: max(40px, calc((100% - 1320px) / 2 + 40px)); padding-right: max(40px, calc((100% - 1320px) / 2 + 40px)); }
     .top { padding-top: 28px; display: grid; grid-template-columns: 1fr auto; align-items: end; column-gap: 24px; }
-    .top .banner { grid-column: 1 / -1; }
     .top-row { margin-bottom: 0; }
     .top h1 { font-size: 34px; }
     .tabs { width: 540px; }
@@ -329,8 +332,7 @@
 <div class="bg" aria-hidden="true"></div>
 <canvas id="water" aria-hidden="true"></canvas>
 <header class="top" id="top">
-  <button class="banner glass tap" id="to-browser" hidden></button>
-  <div class="top-row"><h1>Client Parser<small id="total"></small></h1></div>
+  <div class="top-row"><h1>Client Parser<small id="total"></small></h1><button class="to-browser" id="to-browser" type="button" title="Открыть на весь экран в браузере" aria-label="Открыть на весь экран в браузере" hidden></button></div>
   <div class="tabs glass" role="tablist" aria-label="Статус клиентов">
     <button class="tab" role="tab" data-tab="new" aria-selected="true">Новые<b data-count="new"></b></button>
     <button class="tab" role="tab" data-tab="written" aria-selected="false">Написал<b data-count="written"></b><span class="badge tab-badge" id="due" hidden aria-label="ждут напоминания"></span></button>
@@ -866,7 +868,7 @@
     $("#top").hidden = false;
     const desktopTg = inTelegram() && DESKTOP.includes(tg.platform);
     const tb = $("#to-browser"); tb.hidden = !desktopTg;
-    if (desktopTg) tb.innerHTML = `${icon("expand")}Открыть на весь экран в браузере`;
+    if (desktopTg) tb.innerHTML = icon("expand");
     $("#app").className = "list";
     $("#app").innerHTML = `<div class="group">Загружаю</div><div class="grid">${'<div class="skel"></div>'.repeat(6)}</div>`;
     try {
