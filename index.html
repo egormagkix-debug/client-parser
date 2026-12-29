@@ -39,7 +39,10 @@
     --c-orange: #ff9f4a; --c-violet: #b18cff; --c-yellow: #f5d04c; --c-green: #5ee39a; --c-red: #ff6b6b;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html { background: var(--bg); scrollbar-gutter: stable; }
+  html { background: var(--bg); }
+  /* полосы прокрутки не видно, листать можно как обычно (Егор 29.12) */
+  html, .pin { scrollbar-width: none; }
+  html::-webkit-scrollbar, .pin::-webkit-scrollbar { display: none; }
   html, body { margin: 0; color: var(--text); }
   body {
     font: 400 16px/1.45 "Onest", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
