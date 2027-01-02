@@ -257,12 +257,12 @@
   .msgbox { display: flex; flex-direction: column; }
   .btn.attached { width: 100%; margin: 0; border-radius: 0 0 calc(var(--r) - 1px) calc(var(--r) - 1px); border: 0; border-top: 1px solid rgba(255, 255, 255, .5); box-shadow: none; }
   .btn.attached:active { transform: none; filter: brightness(.94); }
-  /* телефон: одна колонка — набросок, название, заметка, где написать, почему подходит, что написать */
+  /* телефон: одна колонка — набросок, название, где написать, почему подходит, что написать */
   @media (max-width: 1023px) {
     .detail { display: flex; flex-direction: column; }
     .d-left, .d-right { display: contents; }
     .back { order: 0; align-self: flex-start; }
-    .d-hero { order: 1; } .d-head { order: 2; } .d-note { order: 3; } .d-where { order: 4; } .d-why { order: 5; } .d-msg { order: 6; } .bar { order: 7; }
+    .d-hero { order: 1; } .d-head { order: 2; } .d-where { order: 4; } .d-why { order: 5; } .d-msg { order: 6; } .bar { order: 7; }
   }
   .msg { white-space: pre-wrap; padding: 16px; font-size: 15px; line-height: 1.55; color: var(--text); user-select: text; -webkit-user-select: text; }
   .btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 16px; border-radius: 14px; font-size: 15px; font-weight: 600; color: var(--text); }
@@ -275,21 +275,16 @@
   .status-note { display: flex; align-items: center; gap: 8px; margin-top: 14px; padding: 11px 14px; border-radius: var(--r-sm); font-size: 14px; color: var(--text-2); }
   .status-note svg.i { width: 16px; height: 16px; color: var(--c, var(--text-2)); }
   .status-note b { color: var(--text); font-weight: 600; }
-  .note { display: block; width: 100%; min-height: 92px; padding: 14px 16px; border: 0; resize: vertical; background: transparent; color: var(--text);
-    font: inherit; font-size: 15px; line-height: 1.5; outline: none; }
-  .note::placeholder { color: var(--hint); }
   .hint-line { margin: 0 4px 10px; font-size: 13.5px; line-height: 1.45; color: var(--text-2); }
   .btn.followed { width: 100%; margin-top: 10px; }
-  .note-state { margin: 8px 4px 0; font-size: 12.5px; color: var(--hint); min-height: 18px; }
   .bar .more { grid-column: 1 / -1; justify-content: center; min-height: 40px; font-size: 14px; color: var(--hint); }
   .bar .more:hover { color: var(--text); }
 
   .bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; padding: 12px 16px calc(12px + var(--safe-bottom));
     background: linear-gradient(180deg, rgba(5, 5, 6, .55), rgba(5, 5, 6, .92)); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border-top: 1px solid var(--line); }
 
-  /* только телефон (Егор 02.01): в «Написал» нет «Вернуть в новые», а страница листается до конца — низ не прячется под кнопками */
+  /* только телефон (Егор 02.01): страница листается до конца — низ не прячется под кнопками */
   @media (max-width: 1023.98px) and (pointer: coarse) {
-    .bar .more.to-new { display: none; }
     .detail { padding-bottom: calc(var(--bar-h, 76px) + 20px); }
   }
   .toast { position: fixed; left: 50%; bottom: calc(92px + var(--safe-bottom)); transform: translate(-50%, 16px); opacity: 0; z-index: 9; padding: 11px 18px; border-radius: 14px; font-size: 14px; pointer-events: none;
@@ -618,9 +613,9 @@
   // кнопки внизу карточки: следующий шаг воронки
   function actions(l) {
     const b = (status, label, ic, cls) => `<button class="btn ${cls}" data-status="${status}">${icon(ic)}${label}</button>`;
-    const back = (status, label) => `<button class="ghost more${status === "new" ? " to-new" : ""}" data-status="${status}">${icon("undo")}${label}</button>`;
+    const back = (status, label) => `<button class="ghost more" data-status="${status}">${icon("undo")}${label}</button>`;
     switch (l.status) {
-      case "written": return b("refused", "Отказ", "skip", "glass tap") + b("replied", "Ответил", "chat", "solid") + back("new", "Вернуть в новые");
+      case "written": return b("refused", "Отказ", "skip", "glass tap") + b("replied", "Ответил", "chat", "solid");
       case "replied": return b("refused", "Отказ", "skip", "glass tap") + b("deal", "Договорились", "check", "solid") + back("written", "Вернуть в «Написал»");
       case "deal": return b("refused", "Отказ", "skip", "glass tap") + b("replied", "Отменить", "undo", "glass tap");
       case "refused": case "skipped": return `<button class="btn glass tap" style="grid-column:1/-1" data-status="new">${icon("undo")}Вернуть в новые</button>`;
@@ -807,10 +802,6 @@
       ${chips ? `<div class="chips">${chips}</div>` : ""}
       ${statusNote}
       </div>
-      ${l.status !== "new" || l.note ? `<section class="section d-note"><h3>Заметка</h3>
-        <div class="box glass"><textarea class="note" id="note" maxlength="2000" placeholder="Что ответил, о чём договорились, когда напомнить…">${esc(l.note || "")}</textarea></div>
-        <div class="note-state" id="note-state" aria-live="polite"></div>
-      </section>` : ""}
       <section class="section d-where"><h3>Где написать</h3>
         <div class="box glass">${rows || `<p>Контактов для сообщения нет</p>`}</div>
       </section>
@@ -839,7 +830,6 @@
     const save = $("#save"); if (save) save.addEventListener("click", () => saveImage(l));
     const zoom = $("#zoom"); if (zoom) zoom.addEventListener("click", () => openUrl(l.hero_url));
     app.querySelectorAll("[data-status]").forEach((b) => b.addEventListener("click", () => setStatus(l, b.dataset.status)));
-    const note = $("#note"); if (note) bindNote(l, note);
     window.scrollTo(0, 0);
   }
 
@@ -922,22 +912,6 @@
     toast(step === 2 ? "Отмечено: последнее напоминание отправлено" : "Отмечено: напомнил. Через неделю — последнее напоминание");
     try { await api({ action: "followup", id: l.id, step }); }
     catch (e) { l[key] = null; renderList(); toast("Не сохранилось — нет связи. Попробуй ещё раз"); }
-  }
-
-  // заметка сохраняется сама: через секунду после ввода и при выходе из поля
-  function bindNote(l, el) {
-    const state = $("#note-state");
-    let timer = 0, saved = l.note || "";
-    const save = async () => {
-      clearTimeout(timer);
-      const text = el.value;
-      if (text === saved) return;
-      state.textContent = "Сохраняю…";
-      try { await api({ action: "note", id: l.id, note: text }); saved = text; l.note = text; state.textContent = "Сохранено"; }
-      catch (_) { state.textContent = "Не сохранилось — нет связи"; }
-    };
-    el.addEventListener("input", () => { clearTimeout(timer); state.textContent = ""; timer = setTimeout(save, 1000); });
-    el.addEventListener("blur", save);
   }
 
   // ---------- навигация ----------
