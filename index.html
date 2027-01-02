@@ -141,6 +141,8 @@
   @keyframes rise { from { opacity: 0; transform: translate(var(--from, 0, 10px)); } }
   .pane.first .card-wrap { animation: rise .32s var(--ease) backwards; animation-delay: calc(min(var(--i, 0), 8) * 20ms); }
   .pane.slide { animation: rise .32s var(--ease) backwards; }
+  .cont { margin-top: 10px; }
+  @media (min-width: 1024px) { .cont { margin-top: 16px; } }
   .pane.quick > .late:not(.on) { display: none; }
   .list { overflow-x: clip; }
   .thumb { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: rgba(255, 255, 255, .04); }
@@ -630,21 +632,27 @@
   let shows = 0;
   function buildPane(tab) {
     const el = document.createElement("div"); el.className = "pane";
-    const items = state.leads.filter((l) => tabOf(l) === tab);
+    // кому пора напомнить (красная цифра) — всегда сверху отдельной группой; отправил напоминание — клиент вернулся на своё место по дате (Егор 02.01)
+    const mine = state.leads.filter((l) => tabOf(l) === tab);
+    const items = [...mine.filter((l) => followupStep(l)), ...mine.filter((l) => !followupStep(l))];
+    const groupOf = (l) => (followupStep(l) ? "Пора напомнить" : dayLabel(l.created_at));
     if (!items.length) {
       const text = { new: ["Новых клиентов нет", "Утром парсер пришлёт свежих"], written: ["Пока никому не написал", "Нажми «Написал» в карточке клиента"], replied: ["Пока никто не ответил", "Когда ответят — нажми «Ответил» в карточке"], archive: ["Архив пуст", "Сюда попадут пропущенные и отказавшиеся"] }[tab];
       el.innerHTML = `<div class="empty"><div class="ring glass">${icon("inbox")}</div><strong>${text[0]}</strong>${text[1]}</div>`;
       return el;
     }
-    let html = "", group = null, i = 0;
+    let html = "", group = null, i = 0, inGroup = 0;
     for (const l of items) {
-      const g = dayLabel(l.created_at);
+      const g = groupOf(l);
       if (g !== group) {
         if (group !== null) html += "</div></section>";
-        const n = items.filter((x) => dayLabel(x.created_at) === g).length;
+        const n = items.filter((x) => groupOf(x) === g).length;
         html += `<section${i >= 12 ? ' class="late"' : ""}><div class="group"><span>${esc(g)} · <span class="num">${n}</span></span></div><div class="grid">`;
-        group = g;
+        group = g; inGroup = 0;
+      } else if (inGroup && inGroup % 12 === 0) { // большая группа — частями по 12 (ровные ряды при 2, 3 и 4 в ряд), дальние появятся после анимации
+        html += `</div></section><section class="cont${i >= 12 ? " late" : ""}"><div class="grid">`;
       }
+      inGroup++;
       const svc = service(l);
       const chans = contacts(l).map(([label, ic, color]) => `<i style="--c:${color}" title="${esc(label)}">${icon(ic)}</i>`).join("");
       const due = followupStep(l);
