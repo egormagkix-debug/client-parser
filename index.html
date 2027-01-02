@@ -287,6 +287,11 @@
   .bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; padding: 12px 16px calc(12px + var(--safe-bottom));
     background: linear-gradient(180deg, rgba(5, 5, 6, .55), rgba(5, 5, 6, .92)); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border-top: 1px solid var(--line); }
 
+  /* только телефон (Егор 02.01): в «Написал» нет «Вернуть в новые», а страница листается до конца — низ не прячется под кнопками */
+  @media (max-width: 1023.98px) and (pointer: coarse) {
+    .bar .more.to-new { display: none; }
+    .detail { padding-bottom: calc(var(--bar-h, 76px) + 20px); }
+  }
   .toast { position: fixed; left: 50%; bottom: calc(92px + var(--safe-bottom)); transform: translate(-50%, 16px); opacity: 0; z-index: 9; padding: 11px 18px; border-radius: 14px; font-size: 14px; pointer-events: none;
     background: rgba(30, 30, 33, .72); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border: 1px solid var(--line-2); box-shadow: 0 12px 40px -10px rgba(0, 0, 0, .8);
     transition: opacity .25s var(--ease), transform .25s var(--ease); max-width: calc(100% - 32px); text-align: center; }
@@ -613,7 +618,7 @@
   // кнопки внизу карточки: следующий шаг воронки
   function actions(l) {
     const b = (status, label, ic, cls) => `<button class="btn ${cls}" data-status="${status}">${icon(ic)}${label}</button>`;
-    const back = (status, label) => `<button class="ghost more" data-status="${status}">${icon("undo")}${label}</button>`;
+    const back = (status, label) => `<button class="ghost more${status === "new" ? " to-new" : ""}" data-status="${status}">${icon("undo")}${label}</button>`;
     switch (l.status) {
       case "written": return b("refused", "Отказ", "skip", "glass tap") + b("replied", "Ответил", "chat", "solid") + back("new", "Вернуть в новые");
       case "replied": return b("refused", "Отказ", "skip", "glass tap") + b("deal", "Договорились", "check", "solid") + back("written", "Вернуть в «Написал»");
@@ -817,6 +822,8 @@
       <div class="bar" id="bar">
         ${actions(l)}
       </div></div>`;
+    const bar = $("#bar"), fitBar = () => document.documentElement.style.setProperty("--bar-h", bar.offsetHeight + "px");
+    fitBar(); if (window.ResizeObserver) new ResizeObserver(() => bar.isConnected && fitBar()).observe(bar);
     const backBtn = $("#back"); if (backBtn) backBtn.addEventListener("click", () => history.back());
     const links = contacts(l);
     app.querySelectorAll("[data-link]").forEach((b) => b.addEventListener("click", () => {
